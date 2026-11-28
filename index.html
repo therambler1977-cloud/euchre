@@ -103,6 +103,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;d
         <label>Play to<select id="target"><option value="10" selected>10 points</option><option value="5">5 points (quick game)</option><option value="15">15 points</option></select></label>
         <label>Computer players<select id="level"><option value="easy">Easy: plays loosely and makes mistakes</option><option value="normal">Normal: solid basic play</option><option value="hard" selected>Hard: remembers every card played</option></select></label>
         <label class="chk"><input type="checkbox" id="stick"> Stick the dealer (if everyone passes twice, the dealer must call trump)</label>
+        <label class="chk"><input type="checkbox" id="renege"> Allow reneging: no hints about which cards you can play, and a team caught reneging gives up 2 points</label>
         <button id="create" disabled>Create online table</button>
         <button id="solo" class="ghost">Practice solo vs. 3 computers</button>
       </div>
@@ -141,6 +142,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;d
   <div class="felt" id="felt"></div>
   <div class="act" id="act"></div>
   <div class="hand" id="hand"></div>
+  <details id="review" hidden><summary>Review this hand's tricks</summary><div class="tbl" id="rev"></div></details>
   <details id="menu"><summary>Table and players</summary><div class="tbl" id="tbl"></div></details>
 </section>
 
@@ -174,11 +176,12 @@ const log=(s,m)=>{s.log=(s.log||[]).concat(m).slice(-4)};
 const nm=(s,i)=>s.seats[i]?s.seats[i].name:'Seat '+(i+1);
 function nextActive(s,seat){let n=(seat+1)%4;if(n===s.sitOut)n=(n+1)%4;return n}
 function deal(s){const d=deck();s.hands=[0,1,2,3].map(i=>d.slice(i*5,i*5+5));s.upcard=d[20];s.kitty=d.slice(21);
-  Object.assign(s,{trump:null,turnedDown:null,maker:-1,alone:false,sitOut:-1,trick:[],tricks:[0,0],passes:0,phase:'bid1',turn:(s.dealer+1)%4,winner:-1,result:null,lastTrick:null,hand:(s.hand||0)+1,played:[],voids:[[],[],[],[]],up0:s.upcard,pickedUp:false,dDisc:null})}
+  Object.assign(s,{trump:null,turnedDown:null,maker:-1,alone:false,sitOut:-1,trick:[],tricks:[0,0],passes:0,phase:'bid1',turn:(s.dealer+1)%4,winner:-1,result:null,lastTrick:null,hand:(s.hand||0)+1,played:[],voids:[[],[],[],[]],up0:s.upcard,pickedUp:false,dDisc:null,reneges:[],tricksLog:[],falseCalls:[]})}
 function setMaker(s,seat,alone){s.maker=seat;s.alone=alone;s.sitOut=alone?(seat+2)%4:-1}
 function startPlay(s){s.phase='play';s.trick=[];s.turn=nextActive(s,s.dealer)}
 function apply(s0,seat,a){
   if(!s0||seat<0||!a)return null;const s=clone(s0),n=nm(s,seat);
+  if(a.t==='renege')return callRenege(s0,seat);
   if(s.turn!==seat)return null;
   if(s.phase==='bid1'){
     if(a.t==='pass'){log(s,n+' passed');s.passes++;
@@ -195,17 +198,34 @@ function apply(s0,seat,a){
       if(s.passes>=4){log(s,'Everyone passed, so the deal moves on');s.dealer=(s.dealer+1)%4;deal(s)}else s.turn=(seat+1)%4;return s}
     if(a.t==='call'&&SUITS.includes(a.suit)&&a.suit!==s.turnedDown){s.trump=a.suit;setMaker(s,seat,!!a.alone);log(s,n+' called '+NAME[a.suit]+(a.alone?' and is going alone':''));startPlay(s);return s}
   }
-  if(s.phase==='play'&&a.t==='play'){const h=s.hands[seat];if(!legal(h,s.trick,s.trump).includes(a.card))return null;
+  if(s.phase==='play'&&a.t==='play'){const h=s.hands[seat];if(!h.includes(a.card))return null;
+    if(!legal(h,s.trick,s.trump).includes(a.card)){if(!(s.settings.renege&&s.seats[seat].type==='human'))return null;s.reneges=(s.reneges||[]).concat(seat)}
     h.splice(h.indexOf(a.card),1);if(s.trick.length){const ld=effSuit(s.trick[0].card,s.trump);if(effSuit(a.card,s.trump)!==ld){s.voids=s.voids||[[],[],[],[]];if(!s.voids[seat].includes(ld))s.voids[seat].push(ld)}}s.played=(s.played||[]).concat(a.card);s.trick.push({seat,card:a.card});
     if(s.trick.length>=(s.sitOut>=0?3:4)){s.winner=trickWinner(s.trick,s.trump);s.phase='trickEnd';s.turn=-1}
     else s.turn=nextActive(s,seat);return s}
   return null}
-function advanceTrick(s){const w=s.winner;s.tricks[w%2]++;s.lastTrick={cards:s.trick,winner:w};s.trick=[];s.winner=-1;
+function advanceTrick(s){const w=s.winner;s.tricks[w%2]++;s.lastTrick={cards:s.trick,winner:w};s.tricksLog=(s.tricksLog||[]).concat({cards:s.trick,winner:w});s.trick=[];s.winner=-1;
   if(s.tricks[0]+s.tricks[1]>=5){const mt=s.maker%2,got=s.tricks[mt];let team,pts;
     if(got>=3){team=mt;pts=got===5?(s.alone?4:2):1}else{team=1-mt;pts=2}
     s.score[team]+=pts;s.result={team,pts,got,maker:s.maker,alone:s.alone};
-    s.phase=s.score[team]>=s.settings.target?'gameEnd':'handEnd';s.turn=-1}
+    s.phase=!s.settings.renege&&s.score[team]>=s.settings.target?'gameEnd':'handEnd';s.turn=-1}
   else{s.phase='play';s.turn=w}return s}
+function callRenege(s0,seat){if(!s0.settings.renege||!['play','trickEnd','handEnd'].includes(s0.phase)||(s0.result&&s0.result.renege))return null;
+  const s=clone(s0),n=nm(s,seat),off=(s.reneges||[]).filter(x=>x%2!==seat%2);
+  if(!off.length){if((s.falseCalls||[]).includes(seat))return null;s.falseCalls=(s.falseCalls||[]).concat(seat);log(s,n+' called a renege, but no one on the other team reneged');return s}
+  const o=off[0],ben=1-o%2,pts=ben===s.maker%2&&s.alone?4:2;
+  if(s.phase==='handEnd'&&s.result)s.score[s.result.team]-=s.result.pts;
+  s.score[ben]+=pts;s.result={renege:true,team:ben,pts,offender:o,caller:seat,maker:s.maker};s.reneges=[];s.trick=[];s.winner=-1;s.turn=-1;s.phase='handEnd';
+  log(s,n+' caught '+nm(s,o)+' reneging');return s}
+function renegeEvidence(s,o){const shown=new Set();
+  for(const cards of(s.tricksLog||[]).map(t=>t.cards).concat([s.trick||[]])){if(!cards.length)continue;const led=effSuit(cards[0].card,s.trump);
+    for(const p of cards){if(p.seat!==o)continue;const su=effSuit(p.card,s.trump);if(shown.has(su))return true;if(su!==led)shown.add(led)}}
+  return false}
+function botRenege(s,when){if(!s.settings.renege||!(s.reneges||[]).length)return null;const lv=s.settings.level;
+  for(let b=0;b<4;b++){const p=s.seats[b];if(!p||p.type!=='bot'||lv==='easy')continue;if(lv==='normal'&&(when!=='hand'||Math.random()<.5))continue;
+    for(let o=0;o<4;o++)if(o%2!==b%2&&renegeEvidence(s,o))return callRenege(s,b)}
+  return null}
+function finishHand(s){if(s.score[0]>=s.settings.target||s.score[1]>=s.settings.target){s.phase='gameEnd';s.turn=-1;return s}return nextHand(s)}
 function nextHand(s){s.dealer=(s.dealer+1)%4;deal(s);log(s,nm(s,s.dealer)+' deals');return s}
 
 /* ---------- computer players ---------- */
@@ -325,7 +345,7 @@ function status(){if(mode==='host'){if(!anyUp())return connLine('Connecting to t
     const now=Date.now(),names=S.seats.filter(p=>p&&p.type==='human'&&p.uid!==me&&now-(known.get(p.uid)||0)<60000).map(p=>p.name);
     connLine(`You're hosting table ${S.code}. ${names.length?'Connected: '+names.join(', ')+'.':'No one else has connected yet.'} Keep this page open.`)}
   else if(mode==='guest'){if(!anyUp())connLine('Connecting to the game relay…');else if(!gotState)connLine('Looking for table '+code+'…');else connLine('')}}
-function redact(s,uid){const c=clone(s),seat=c.seats.findIndex(p=>p&&p.uid===uid);c.hands=c.hands.map((h,i)=>i===seat?h:h.map(()=>'XX'));c.kitty=[];c.dDisc=null;return c}
+function redact(s,uid){const c=clone(s),seat=c.seats.findIndex(p=>p&&p.uid===uid);c.hands=c.hands.map((h,i)=>i===seat?h:h.map(()=>'XX'));c.kitty=[];c.dDisc=null;c.reneges=[];return c}
 const stTopic=uid=>TOP+code+'/s/'+uid;
 function sendState(uid){pub(stTopic(uid),{type:'state',s:redact(S,uid)},true)}
 function commit(ns){ns.seq=(S?S.seq:0)+1;S=ns;render();
@@ -333,8 +353,9 @@ function commit(ns){ns.seq=(S?S.seq:0)+1;S=ns;render();
   hostTick()}
 function hostTick(){if(!isHost()||tickSeq===S.seq)return;tickSeq=S.seq;clearTimeout(tickT);const q=S.seq,ph=S.phase;
   const later=(ms,f)=>{tickT=setTimeout(()=>{if(S&&S.seq===q&&isHost())f()},ms)};
-  if(ph==='trickEnd')later(1400,()=>commit(advanceTrick(clone(S))));
-  else if(ph==='handEnd')later(4800,()=>commit(nextHand(clone(S))));
+  if(ph==='trickEnd')later(1400,()=>commit(botRenege(S,'trick')||advanceTrick(clone(S))));
+  else if(ph==='handEnd'){if(S.settings.renege&&!(S.result&&S.result.renege))later(2500,()=>{const ns=botRenege(S,'hand');if(ns)return commit(ns);tickT=setTimeout(()=>{if(S&&S.seq===q&&isHost())commit(finishHand(clone(S)))},6500)});
+    else later(S.result&&S.result.renege?6500:4800,()=>commit(finishHand(clone(S))))}
   else if(['bid1','bid2','discard','play'].includes(ph)&&S.seats[S.turn]&&S.seats[S.turn].type==='bot')
     later(650+Math.random()*550,()=>{const ns=apply(S,S.turn,botAct(S,S.turn));if(ns)commit(ns)})}
 function handleJoin(s0,uid,name,pref){const s=clone(s0);name=String(name||'Player').slice(0,16);
@@ -352,6 +373,7 @@ function onHostMsg(t,m){if(!S||t!==TOP+code+'/act')return;const uid=cleanId(m.ui
   if(m.type==='hello'){if(isNew||m.need)sendState(uid);status();return}
   if(m.type!=='act'||!m.n||seen.has(m.n))return;seen.add(m.n);const a=m.a||{};let ns=null;
   if(a.t==='join')ns=handleJoin(S,uid,a.name,Number(a.seat));else if(a.t==='leave')ns=handleLeave(S,uid);
+  else if(a.t==='renege')ns=apply(S,S.seats.findIndex(p=>p&&p.uid===uid),a);
   else if(m.seq===S.seq)ns=apply(S,S.seats.findIndex(p=>p&&p.uid===uid),a);
   if(ns)commit(ns);else sendState(uid)}
 function hostTable(s,isNew){if(typeof mqtt==='undefined'){toast("Couldn't load the connection library. Check your internet and reload.");return}
@@ -382,7 +404,7 @@ function closeTable(){clearTimeout(tickT);clearTimeout(waitT);clearInterval(ping
   known.clear();S=null;tickSeq=-1;connLine('')}
 function goHome(){closeTable();mode=null;code=null;delete LS.code;delete LS.role;delete LS.hostState;delete LS.hostKnown;saveLS();render()}
 const genCode=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random()*24)]).join('');
-function settings(){return{target:+$('#target').value||10,stick:$('#stick').checked,level:BP[$('#level').value]?$('#level').value:'normal'}}
+function settings(){return{target:+$('#target').value||10,stick:$('#stick').checked,renege:$('#renege').checked,level:BP[$('#level').value]?$('#level').value:'normal'}}
 function remember(){LS.name=myName();saveLS()}
 function createTable(){remember();
   hostTable({code:genCode(),hostUid:me,phase:'lobby',seq:1,settings:settings(),seats:[{type:'human',uid:me,name:myName()},null,null,null],score:[0,0],log:[],hands:[[],[],[],[]],dealer:0,turn:-1},true)}
@@ -400,7 +422,7 @@ function render(){const v=!S?'home':S.phase==='lobby'?'lobby':'game';
   for(const id of['home','lobby','game'])$('#'+id).hidden=id!==v;
   if(v==='lobby')renderLobby();else if(v==='game')renderGame()}
 function renderLobby(){const m=mySeat();$('#lcode').textContent=S.code;
-  $('#lsettings').textContent=`Playing to ${S.settings.target} points${S.settings.stick?', stick the dealer':''}, ${(LEVELS[S.settings.level]||'Normal').toLowerCase()} computer players. Seats 1 and 3 are partners, and so are seats 2 and 4. Send friends the code or the invite link.`;
+  $('#lsettings').textContent=`Playing to ${S.settings.target} points${S.settings.stick?', stick the dealer':''}${S.settings.renege?', reneging allowed':''}, ${(LEVELS[S.settings.level]||'Normal').toLowerCase()} computer players. Seats 1 and 3 are partners, and so are seats 2 and 4. Send friends the code or the invite link.`;
   $('#lseats').innerHTML=[0,1,2,3].map(i=>{const p=S.seats[i];
     return `<div class="lseat" style="grid-area:s${i}"><small>Seat ${i+1} · Team ${i%2+1}</small><strong>${p?esc(p.name)+(p.uid===me?' (you)':''):'Open'}</strong><em>${p?(p.uid===S.hostUid?'Host':'Ready'):'A computer plays here if no one sits'}</em>${!p?`<button data-sit="${i}">Sit here</button>`:''}</div>`}).join('')+'<div class="mid">Partners sit<br>across</div>';
   $('#lact').innerHTML=(isHost()?'<button class="ghost" data-a="copy">Copy invite link</button>':'')+(isHost()?`<p>When everyone's seated, start the game. Computer players will take the open seats.</p><button data-a="start">Start game</button>`:m>=0?'<p>Waiting for the host to start the game…</p>':'<p>Choose an open seat to join.</p>')}
@@ -417,9 +439,9 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;
   else if(S.phase==='bid2')center=`<div class="msg">The ${NAME[S.turnedDown]} were turned down. Players can name any other suit as trump.</div>`;
   else if(S.phase==='discard')center=`<div class="msg">${m===S.dealer?'You picked it up. Choose a card to discard.':esc(nm(S,S.dealer))+' is choosing a card to discard…'}</div>`;
   else if(S.phase==='play'||S.phase==='trickEnd')center=S.trick.map(p=>{const[r,c]=cell[rel(p.seat)];return `<div style="grid-area:${r}/${c}">${cardHTML(p.card,S.phase==='trickEnd'&&p.seat===S.winner?'win':'')}</div>`}).join('')+(S.phase==='trickEnd'?`<div style="grid-area:2/2;font-size:14px;text-align:center">${S.winner===m?'You take':esc(nm(S,S.winner))+' takes'} it</div>`:'');
-  else if(S.result){const R=S.result,mk=R.maker===m?'You':esc(nm(S,R.maker));
-    const why=R.got<3?`${mk} called it and got euchred with ${R.got} trick${R.got===1?'':'s'}.`:R.got===5?`${mk} took all 5 tricks${R.alone?' alone':''}!`:`${mk} called it and took ${R.got} tricks.`;
-    center=`<div class="msg result"><b>${teamName(R.team)} +${R.pts}</b>${why}${S.phase==='gameEnd'?`<br><br><b>${teamName(R.team)} ${m>=0&&R.team===m%2?'win':'wins'} the game, ${S.score[R.team]} to ${S.score[1-R.team]}!</b>`:'<br><small>Next hand coming up…</small>'}</div>`}
+  else if(S.result){const R=S.result,mk=R.maker===m?'You':esc(nm(S,R.maker)),who=x=>x===m?'you':esc(nm(S,x)),W=S.score[0]>=S.score[1]?0:1;
+    const why=R.renege?`${who(R.offender).replace(/^./,c=>c.toUpperCase())} reneged, and ${who(R.caller)} caught it. The hand ends there.`:R.got<3?`${mk} called it and got euchred with ${R.got} trick${R.got===1?'':'s'}.`:R.got===5?`${mk} took all 5 tricks${R.alone?' alone':''}!`:`${mk} called it and took ${R.got} tricks.`;
+    center=`<div class="msg result"><b>${teamName(R.team)} +${R.pts}</b>${why}${S.phase==='gameEnd'?`<br><br><b>${teamName(W)} ${m>=0&&W===m%2?'win':'wins'} the game, ${S.score[W]} to ${S.score[1-W]}!</b>`:`<br><small>Next hand coming up…${S.settings.renege&&!R.renege?' There\'s still time to call a renege.':''}</small>`}</div>`}
   $('#felt').innerHTML=[1,2,3].map(r=>seatHTML((v+r)%4,areas[r])).join('')+`<div class="center">${center}</div>`+seatHTML(v,'b')+`<div class="log">${(S.log||[]).slice(-2).map(esc).join(' · ')}</div>`;
   const myTurn=m>=0&&S.turn===m,locked=lockSeq===S.seq&&Date.now()-lockAt<6000,dis=locked?'disabled':'';let A='';
   if(m<0)A=S.seats.some(p=>p&&p.type==='bot')?`<p>You're watching this game.</p><button data-a="takeSeat">Take a computer's seat</button>`:`<p>You're watching. The table is full.</p>`;
@@ -428,16 +450,19 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;
   else if(myTurn&&S.phase==='bid2'){const stuck=m===S.dealer&&S.settings.stick;
     A=`<p>${stuck?'Stick the dealer: you have to name trump.':'Name a trump suit or pass.'}</p>${SUITS.filter(x=>x!==S.turnedDown).map(x=>`<button class="ghost suitb ${x==='H'||x==='D'?'red':''}" data-call="${x}" aria-label="${NAME[x]}" ${dis}>${SYM[x]}</button>`).join('')}<label class="chk"><input type="checkbox" id="aloneChk"> Go alone</label>${stuck?'':`<button data-a="pass" class="ghost" ${dis}>Pass</button>`}`}
   else if(myTurn&&S.phase==='discard')A='<p>Tap a card in your hand to discard it.</p>';
-  else if(myTurn&&S.phase==='play')A=`<p>Your turn. Tap a highlighted card to play it.</p>`;
+  else if(myTurn&&S.phase==='play')A=S.settings.renege?`<p>Your turn. Play a card, and follow suit if you can.</p>`:`<p>Your turn. Tap a highlighted card to play it.</p>`;
   else if(S.phase==='gameEnd')A=isHost()?'<button data-a="again">Play again</button><button class="ghost" data-a="leave">Leave table</button>':'<p>Waiting for the host to start a new game.</p><button class="ghost" data-a="leave">Leave table</button>';
   else if(m===S.sitOut&&['play','trickEnd'].includes(S.phase))A='<p>Your partner is going alone, so you sit this hand out.</p>';
   else if(S.turn>=0)A=`<p class="muted">Waiting for ${esc(nm(S,S.turn))}…</p>`;
+  if(S.settings.renege&&m>=0&&['play','trickEnd','handEnd'].includes(S.phase)&&!(S.result&&S.result.renege)&&!(S.falseCalls||[]).includes(m))A+=`<button class="ghost" data-a="renege" ${dis}>Call renege</button>`;
   if(locked)A+='<p class="muted">Sending…</p>';
   $('#act').innerHTML=A;
-  if(m>=0){const h=S.hands[m]||[],T=S.trump,ok=new Set(myTurn&&!locked?(S.phase==='play'?legal(h,S.trick,T):S.phase==='discard'?h:[]):[]);
+  if(m>=0){const h=S.hands[m]||[],T=S.trump,ok=new Set(myTurn&&!locked?(S.phase==='play'?(S.settings.renege?h:legal(h,S.trick,T)):S.phase==='discard'?h:[]):[]);
     const order=c=>{const su=effSuit(c,T),gi=T&&su===T?-1:SUITS.indexOf(su);return gi*1000-power(c,T,su)};
     $('#hand').innerHTML=h.slice().sort((a,b)=>order(a)-order(b)).map(c=>`<button class="card ${isRed(c)?'red':''} ${ok.has(c)?'ok':''}" data-card="${c}" ${ok.has(c)?'':'disabled'} aria-label="${rk(c)} of ${NAME[c[1]]}"><b>${rk(c)}</b><i>${SYM[c[1]]}</i><span class="c2">${rk(c)}</span></button>`).join('')}
   else $('#hand').innerHTML='';
+  $('#review').hidden=!S.settings.renege;
+  if(S.settings.renege)$('#rev').innerHTML=(S.tricksLog||[]).length?S.tricksLog.map((t,i)=>`<div><span>Trick ${i+1}: ${t.cards.map((p,j)=>(p.seat===m?'You':esc(nm(S,p.seat)))+' '+rk(p.card)+SYM[p.card[1]]+(j===0?' (led)':'')).join(', ')}</span><span class="muted">Won by ${t.winner===m?'you':esc(nm(S,t.winner))}</span></div>`).join(''):'<div><span class="muted">No tricks finished yet this hand.</span></div>';
   const lt=S.lastTrick?`<div><span>Last trick: ${S.lastTrick.cards.map(p=>esc(nm(S,p.seat))+' '+rk(p.card)+SYM[p.card[1]]).join(', ')}. Won by ${esc(nm(S,S.lastTrick.winner))}.</span></div>`:'';
   $('#tbl').innerHTML=(online()?`<div><span>Table code <b>${esc(S.code)}</b></span><span class="muted">${isHost()?'You are hosting':'Hosted by '+esc((S.seats.find(p=>p&&p.uid===S.hostUid)||{name:'someone'}).name)}</span></div>`:'<div><span>Practice game on this device</span></div>')+lt+
     S.seats.map((p,i)=>`<div><span>Seat ${i+1} (team ${i%2+1}): ${esc(p?p.name:'—')}${p&&p.type==='bot'?' · computer':''}${p&&p.uid===me?' · you':''}</span>${isHost()&&online()&&p&&p.type==='human'&&p.uid!==me?`<button class="ghost" data-bot="${i}">Swap in a computer</button>`:''}</div>`).join('')+
@@ -450,7 +475,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   if(d.card)return sendAct(S.phase==='discard'?{t:'discard',card:d.card}:{t:'play',card:d.card});
   if(d.call)return sendAct({t:'call',suit:d.call,alone:!!($('#aloneChk')&&$('#aloneChk').checked)});
   if(d.bot){const p=S.seats[+d.bot];if(p){const ns=handleLeave(S,p.uid);if(ns)commit(ns)}return}
-  switch(d.a){case'order':return sendAct({t:'order',alone:false});case'alone':return sendAct({t:'order',alone:true});case'pass':return sendAct({t:'pass'});
+  switch(d.a){case'order':return sendAct({t:'order',alone:false});case'alone':return sendAct({t:'order',alone:true});case'pass':return sendAct({t:'pass'});case'renege':return sendAct({t:'renege'});
     case'start':return startGame();case'again':return startGame();case'takeSeat':return sendAct({t:'join',name:myName(),seat:-1});
     case'copy':{const l=inviteLink();if(navigator.clipboard)navigator.clipboard.writeText(l).then(()=>toast('Invite link copied'),()=>toast(l));else toast(l);return}
     case'leave':{if(mode==='guest'&&mySeat()>=0)pub(TOP+code+'/act',{type:'act',uid:me,n:rnd()+rnd(),seq:S.seq,a:{t:'leave'}},false);return goHome()}}});
