@@ -75,10 +75,11 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .lseat em{font-style:normal;font-size:13px;opacity:.85}.lseat button{min-height:40px;margin-top:4px}
 .mid{grid-area:mid;display:grid;place-items:center;text-align:center;font-family:Alegreya,serif;font-size:18px;opacity:.8}
 .conn{margin:0 0 12px;padding:8px 12px;border-radius:10px;background:var(--pan);border:1px solid var(--line);font-size:14px}
+.drawn{animation:deal .35s ease-out both}@keyframes deal{from{opacity:0;transform:translateY(-14px) scale(.9)}to{opacity:1;transform:none}}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#13231a;color:#fff;padding:10px 16px;border-radius:10px;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 #toast.on{opacity:1}
 @media(max-width:600px){.hero{grid-template-columns:1fr}.fan{height:170px}.fan .card{width:76px}.felt{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);padding:8px;border-radius:20px}.sc b{font-size:28px}.lseats{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"s2 s3" "s1 s0";}.mid{display:none}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.drawn{animation:none!important}}
 </style>
 </head>
 <body>
@@ -353,7 +354,8 @@ function commit(ns){ns.seq=(S?S.seq:0)+1;S=ns;render();
   hostTick()}
 function hostTick(){if(!isHost()||tickSeq===S.seq)return;tickSeq=S.seq;clearTimeout(tickT);const q=S.seq,ph=S.phase;
   const later=(ms,f)=>{tickT=setTimeout(()=>{if(S&&S.seq===q&&isHost())f()},ms)};
-  if(ph==='trickEnd')later(1400,()=>commit(botRenege(S,'trick')||advanceTrick(clone(S))));
+  if(ph==='drawDealer')later(S.draws.length*450+3000,()=>{const s=clone(S);deal(s);log(s,nm(s,s.dealer)+' got the first black Jack and deals');commit(s)});
+  else if(ph==='trickEnd')later(3000,()=>commit(botRenege(S,'trick')||advanceTrick(clone(S))));
   else if(ph==='handEnd'){if(S.settings.renege&&!(S.result&&S.result.renege))later(2500,()=>{const ns=botRenege(S,'hand');if(ns)return commit(ns);tickT=setTimeout(()=>{if(S&&S.seq===q&&isHost())commit(finishHand(clone(S)))},6500)});
     else later(S.result&&S.result.renege?6500:4800,()=>commit(finishHand(clone(S))))}
   else if(['bid1','bid2','discard','play'].includes(ph)&&S.seats[S.turn]&&S.seats[S.turn].type==='bot')
@@ -411,7 +413,11 @@ function createTable(){remember();
 function joinFromForm(){remember();const c=$('#codeIn').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){toast('Enter the 4-letter table code.');return}joinTable(c)}
 function solo(){remember();closeTable();mode='local';code=null;
   S={code:'',hostUid:me,phase:'lobby',seq:0,settings:settings(),seats:[{type:'human',uid:me,name:myName()},{type:'bot',name:BOTS[1]},{type:'bot',name:BOTS[2]},{type:'bot',name:BOTS[3]}],score:[0,0],log:[],hands:[[],[],[],[]],dealer:0,turn:-1};startGame()}
-function startGame(){const s=clone(S);s.seats=s.seats.map((p,i)=>p||{type:'bot',name:BOTS[i]});s.score=[0,0];s.hand=0;s.log=[];s.dealer=Math.floor(Math.random()*4);deal(s);log(s,nm(s,s.dealer)+' deals');commit(s)}
+function startGame(){const s=clone(S);s.seats=s.seats.map((p,i)=>p||{type:'bot',name:BOTS[i]});s.score=[0,0];s.hand=0;s.log=[];
+  const d=deck(),st=Math.floor(Math.random()*4),draws=[];
+  for(let i=0;i<d.length;i++){const seat=(st+i)%4;draws.push({seat,card:d[i]});if(d[i]==='JS'||d[i]==='JC')break}
+  Object.assign(s,{phase:'drawDealer',draws,dealer:draws[draws.length-1].seat,turn:-1,trick:[],tricks:[0,0],trump:null,turnedDown:null,maker:-1,alone:false,sitOut:-1,hands:[[],[],[],[]],result:null,upcard:null,lastTrick:null,tricksLog:[]});
+  log(s,'Dealing cards face up. The first black Jack deals.');commit(s)}
 const inviteLink=()=>location.href.split('#')[0]+'#'+(S?S.code:'');
 
 /* ---------- rendering ---------- */
@@ -427,15 +433,18 @@ function renderLobby(){const m=mySeat();$('#lcode').textContent=S.code;
     return `<div class="lseat" style="grid-area:s${i}"><small>Seat ${i+1} · Team ${i%2+1}</small><strong>${p?esc(p.name)+(p.uid===me?' (you)':''):'Open'}</strong><em>${p?(p.uid===S.hostUid?'Host':'Ready'):'A computer plays here if no one sits'}</em>${!p?`<button data-sit="${i}">Sit here</button>`:''}</div>`}).join('')+'<div class="mid">Partners sit<br>across</div>';
   $('#lact').innerHTML=(isHost()?'<button class="ghost" data-a="copy">Copy invite link</button>':'')+(isHost()?`<p>When everyone's seated, start the game. Computer players will take the open seats.</p><button data-a="start">Start game</button>`:m>=0?'<p>Waiting for the host to start the game…</p>':'<p>Choose an open seat to join.</p>')}
 function seatHTML(seat,area){const p=S.seats[seat];if(!p)return'';const tags=[];
-  if(seat===S.dealer)tags.push('Dealer');if(seat===S.maker)tags.push(S.alone?'Alone':'Called it');if(seat===S.sitOut)tags.push('Sitting out');
+  if(seat===S.dealer&&S.phase!=='drawDealer')tags.push('Dealer');if(seat===S.maker)tags.push(S.alone?'Alone':'Called it');if(seat===S.sitOut)tags.push('Sitting out');
   const n=(S.hands[seat]||[]).length,you=seat===mySeat();
   return `<div class="seat ${S.turn===seat?'turn':''} ${seat===S.sitOut?'out':''}" style="grid-area:${area}"><div class="nm">${you?'You':esc(p.name)}${p.type==='bot'?' <span class="bot">computer</span>':''}</div><div class="tg">${tags.map(t=>`<span>${t}</span>`).join('')}</div>${you?'':`<div class="backs">${'<i></i>'.repeat(n)}</div>`}</div>`}
 function renderGame(){const m=mySeat(),v=view(),me2=v%2;
   const rel=s=>(s-v+4)%4,areas=['b','l','t','r'],cell=[[3,2],[2,1],[1,2],[2,3]];
-  const tr=S.trump?`<span class="s" style="color:${S.trump==='H'||S.trump==='D'?'var(--red)':'inherit'}">${SYM[S.trump]}</span>${NAME[S.trump]} are trump`:`<span class="s">–</span>No trump yet`;
-  $('#top').innerHTML=`<div class="sc"><span>${teamName(me2)}</span><b>${S.score[me2]}</b><small class="muted">${S.tricks[me2]} tricks this hand</small></div><div class="trump">${tr}<br><small class="muted">Hand ${S.hand} · to ${S.settings.target} · ${LEVELS[S.settings.level]||'Normal'} computers</small></div><div class="sc r"><span>${teamName(1-me2)}</span><b>${S.score[1-me2]}</b><small class="muted">${S.tricks[1-me2]} tricks this hand</small></div>`;
+  const tr=S.trump?`<span class="s" style="color:${S.trump==='H'||S.trump==='D'?'var(--red)':'inherit'}">${SYM[S.trump]}</span>${NAME[S.trump]} are trump`:(S.phase==='drawDealer'?`<span class="s">♣</span>Picking the first dealer`:`<span class="s">–</span>No trump yet`);
+  $('#top').innerHTML=`<div class="sc"><span>${teamName(me2)}</span><b>${S.score[me2]}</b><small class="muted">${S.tricks[me2]} tricks this hand</small></div><div class="trump">${tr}<br><small class="muted">${S.hand?'Hand '+S.hand:'Before the first hand'} · to ${S.settings.target} · ${LEVELS[S.settings.level]||'Normal'} computers</small></div><div class="sc r"><span>${teamName(1-me2)}</span><b>${S.score[1-me2]}</b><small class="muted">${S.tricks[1-me2]} tricks this hand</small></div>`;
   let center='';
-  if(S.phase==='bid1')center=`<div style="grid-area:2/2">${cardHTML(S.upcard)}</div><div style="grid-area:3/1/4/4;font-size:14px">${esc(nm(S,S.dealer))} turned this card up</div>`;
+  if(S.phase==='drawDealer'){const n=S.draws.length,dl=S.draws[n-1].seat;
+    center=S.draws.map((p,i)=>{const[r,c]=cell[rel(p.seat)];return `<div class="drawn" style="grid-area:${r}/${c};animation-delay:${(i*.45).toFixed(2)}s">${cardHTML(p.card,i===n-1?'win':'')}</div>`}).join('')+
+      `<div class="drawn" style="grid-area:2/2;text-align:center;font-size:14px;animation-delay:${(n*.45).toFixed(2)}s"><b>${dl===m?'You deal':esc(nm(S,dl))+' deals'} first</b></div>`}
+  else if(S.phase==='bid1')center=`<div style="grid-area:2/2">${cardHTML(S.upcard)}</div><div style="grid-area:3/1/4/4;font-size:14px">${esc(nm(S,S.dealer))} turned this card up</div>`;
   else if(S.phase==='bid2')center=`<div class="msg">The ${NAME[S.turnedDown]} were turned down. Players can name any other suit as trump.</div>`;
   else if(S.phase==='discard')center=`<div class="msg">${m===S.dealer?'You picked it up. Choose a card to discard.':esc(nm(S,S.dealer))+' is choosing a card to discard…'}</div>`;
   else if(S.phase==='play'||S.phase==='trickEnd')center=S.trick.map(p=>{const[r,c]=cell[rel(p.seat)];return `<div style="grid-area:${r}/${c}">${cardHTML(p.card,S.phase==='trickEnd'&&p.seat===S.winner?'win':'')}</div>`}).join('')+(S.phase==='trickEnd'?`<div style="grid-area:2/2;font-size:14px;text-align:center">${S.winner===m?'You take':esc(nm(S,S.winner))+' takes'} it</div>`:'');
