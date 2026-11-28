@@ -101,6 +101,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;d
       <div class="row" style="flex-direction:column;align-items:stretch">
         <label>Your name<input id="nameA" maxlength="16" autocomplete="nickname" placeholder="e.g. Dad"></label>
         <label>Play to<select id="target"><option value="10" selected>10 points</option><option value="5">5 points (quick game)</option><option value="15">15 points</option></select></label>
+        <label>Computer players<select id="level"><option value="easy">Easy: plays loosely and makes mistakes</option><option value="normal">Normal: solid basic play</option><option value="hard" selected>Hard: remembers every card played</option></select></label>
         <label class="chk"><input type="checkbox" id="stick"> Stick the dealer (if everyone passes twice, the dealer must call trump)</label>
         <button id="create" disabled>Create online table</button>
         <button id="solo" class="ghost">Practice solo vs. 3 computers</button>
@@ -173,7 +174,7 @@ const log=(s,m)=>{s.log=(s.log||[]).concat(m).slice(-4)};
 const nm=(s,i)=>s.seats[i]?s.seats[i].name:'Seat '+(i+1);
 function nextActive(s,seat){let n=(seat+1)%4;if(n===s.sitOut)n=(n+1)%4;return n}
 function deal(s){const d=deck();s.hands=[0,1,2,3].map(i=>d.slice(i*5,i*5+5));s.upcard=d[20];s.kitty=d.slice(21);
-  Object.assign(s,{trump:null,turnedDown:null,maker:-1,alone:false,sitOut:-1,trick:[],tricks:[0,0],passes:0,phase:'bid1',turn:(s.dealer+1)%4,winner:-1,result:null,lastTrick:null,hand:(s.hand||0)+1})}
+  Object.assign(s,{trump:null,turnedDown:null,maker:-1,alone:false,sitOut:-1,trick:[],tricks:[0,0],passes:0,phase:'bid1',turn:(s.dealer+1)%4,winner:-1,result:null,lastTrick:null,hand:(s.hand||0)+1,played:[],voids:[[],[],[],[]],up0:s.upcard,pickedUp:false,dDisc:null})}
 function setMaker(s,seat,alone){s.maker=seat;s.alone=alone;s.sitOut=alone?(seat+2)%4:-1}
 function startPlay(s){s.phase='play';s.trick=[];s.turn=nextActive(s,s.dealer)}
 function apply(s0,seat,a){
@@ -186,16 +187,16 @@ function apply(s0,seat,a){
     if(a.t==='order'){s.trump=s.upcard[1];setMaker(s,seat,!!a.alone);
       log(s,n+(seat===s.dealer?' picked it up':' ordered it up')+(a.alone?' and is going alone':'')+' — '+NAME[s.trump]+' are trump');
       if(s.sitOut===s.dealer){s.kitty.push(s.upcard);s.upcard=null;startPlay(s)}
-      else{s.hands[s.dealer].push(s.upcard);s.upcard=null;s.phase='discard';s.turn=s.dealer}return s}
+      else{s.hands[s.dealer].push(s.upcard);s.pickedUp=true;s.upcard=null;s.phase='discard';s.turn=s.dealer}return s}
   }
-  if(s.phase==='discard'&&a.t==='discard'){const h=s.hands[seat],i=h.indexOf(a.card);if(i<0)return null;h.splice(i,1);s.kitty.push(a.card);log(s,n+' discarded');startPlay(s);return s}
+  if(s.phase==='discard'&&a.t==='discard'){const h=s.hands[seat],i=h.indexOf(a.card);if(i<0)return null;h.splice(i,1);s.kitty.push(a.card);s.dDisc=a.card;log(s,n+' discarded');startPlay(s);return s}
   if(s.phase==='bid2'){
     if(a.t==='pass'){if(seat===s.dealer&&s.settings.stick)return null;log(s,n+' passed');s.passes++;
       if(s.passes>=4){log(s,'Everyone passed, so the deal moves on');s.dealer=(s.dealer+1)%4;deal(s)}else s.turn=(seat+1)%4;return s}
     if(a.t==='call'&&SUITS.includes(a.suit)&&a.suit!==s.turnedDown){s.trump=a.suit;setMaker(s,seat,!!a.alone);log(s,n+' called '+NAME[a.suit]+(a.alone?' and is going alone':''));startPlay(s);return s}
   }
   if(s.phase==='play'&&a.t==='play'){const h=s.hands[seat];if(!legal(h,s.trick,s.trump).includes(a.card))return null;
-    h.splice(h.indexOf(a.card),1);s.trick.push({seat,card:a.card});
+    h.splice(h.indexOf(a.card),1);if(s.trick.length){const ld=effSuit(s.trick[0].card,s.trump);if(effSuit(a.card,s.trump)!==ld){s.voids=s.voids||[[],[],[],[]];if(!s.voids[seat].includes(ld))s.voids[seat].push(ld)}}s.played=(s.played||[]).concat(a.card);s.trick.push({seat,card:a.card});
     if(s.trick.length>=(s.sitOut>=0?3:4)){s.winner=trickWinner(s.trick,s.trump);s.phase='trickEnd';s.turn=-1}
     else s.turn=nextActive(s,seat);return s}
   return null}
@@ -208,6 +209,8 @@ function advanceTrick(s){const w=s.winner;s.tricks[w%2]++;s.lastTrick={cards:s.t
 function nextHand(s){s.dealer=(s.dealer+1)%4;deal(s);log(s,nm(s,s.dealer)+' deals');return s}
 
 /* ---------- computer players ---------- */
+const LEVELS={easy:'Easy',normal:'Normal',hard:'Hard'};
+const BP={easy:{call:8,pd:.5,od:.5,next:0,alone:99,aloneTc:5,rand:.3},normal:{call:7,pd:.7,od:.7,next:.6,alone:11.5,aloneTc:4,rand:0},hard:{call:6.2,pd:.8,od:.8,next:1.2,alone:10.5,aloneTc:3,rand:0}};
 function tv(c,T){if(c[0]==='J'&&c[1]===T)return 3;if(c[0]==='J'&&c[1]===MATE[T])return 2.5;if(c[1]!==T)return 0;return {A:2,K:1.6,Q:1.4,T:1.2,'9':1}[c[0]]}
 function strength(h,T){let s=0;const held=new Set();let tc=0;
   for(const c of h){if(effSuit(c,T)===T){s+=tv(c,T);tc++}else{held.add(c[1]);if(c[0]==='A')s+=1;else if(c[0]==='K')s+=.3}}
@@ -219,30 +222,84 @@ function pickDiscard(h,T){const non=h.filter(c=>effSuit(c,T)!==T);
   return non.sort((a,b)=>sc(a)-sc(b))[0]}
 const throwVal=(c,T)=>effSuit(c,T)===T?20+power(c,T):RANKS.indexOf(c[0]);
 const lowOf=(a,T)=>a.slice().sort((x,y)=>throwVal(x,T)-throwVal(y,T))[0];
-function botAct(s,seat){const h=s.hands[seat],T=s.trump;
+const isT=(c,T)=>effSuit(c,T)===T;
+function botAct(s,seat){const lv=BP[s.settings.level]?s.settings.level:'normal',P=BP[lv],h=s.hands[seat],T=s.trump;
   if(s.phase==='bid1'){const U=s.upcard[1];let r;
     if(seat===s.dealer){const h6=h.concat([s.upcard]);const d=pickDiscard(h6,U);r=strength(h6.filter(c=>c!==d),U)}
-    else{r=strength(h,U);r.s+=((seat+2)%4===s.dealer?.7:-.7)*tv(s.upcard,U)}
-    return r.s>=7?{t:'order',alone:r.s>=11.5&&r.tc>=4}:{t:'pass'}}
+    else{r=strength(h,U);r.s+=((seat+2)%4===s.dealer?P.pd:-P.od)*tv(s.upcard,U)}
+    return r.s>=P.call?{t:'order',alone:r.s>=P.alone&&r.tc>=P.aloneTc}:{t:'pass'}}
   if(s.phase==='bid2'){let best=null;
-    for(const su of SUITS){if(su===s.turnedDown)continue;const r=strength(h,su);if(!best||r.s>best.s)best={...r,su}}
+    for(const su of SUITS){if(su===s.turnedDown)continue;const r=strength(h,su);
+      if(su===MATE[s.turnedDown])r.s+=seat===(s.dealer+1)%4?P.next:P.next/2;
+      if(!best||r.s>best.s)best={...r,su}}
     const stuck=seat===s.dealer&&s.settings.stick;
-    return best.s>=7||stuck?{t:'call',suit:best.su,alone:best.s>=11.5&&best.tc>=4}:{t:'pass'}}
+    return best.s>=P.call||stuck?{t:'call',suit:best.su,alone:best.s>=P.alone&&best.tc>=P.aloneTc}:{t:'pass'}}
   if(s.phase==='discard')return{t:'discard',card:pickDiscard(h,T)};
   const L=legal(h,s.trick,T);if(L.length===1)return{t:'play',card:L[0]};
-  const mine=seat%2,makers=s.maker%2===mine;
-  const trumps=L.filter(c=>effSuit(c,T)===T).sort((a,b)=>power(b,T)-power(a,T));
+  if(P.rand&&Math.random()<P.rand)return{t:'play',card:L[Math.floor(Math.random()*L.length)]};
+  return{t:'play',card:lv==='hard'?hardPlay(s,seat,L):basicPlay(s,seat,L)}}
+function basicPlay(s,seat,L){const T=s.trump,mine=seat%2,makers=s.maker%2===mine;
+  const trumps=L.filter(c=>isT(c,T)).sort((a,b)=>power(b,T)-power(a,T));
   if(!s.trick.length){
-    if(makers&&trumps.length&&(trumps.length>=2||s.maker===seat)&&power(trumps[0],T)>=198)return{t:'play',card:trumps[0]};
-    const aces=L.filter(c=>effSuit(c,T)!==T&&c[0]==='A');if(aces.length)return{t:'play',card:aces[0]};
-    const off=L.filter(c=>effSuit(c,T)!==T);return{t:'play',card:off.length?lowOf(off,T):trumps[trumps.length-1]}}
+    if(makers&&trumps.length&&(trumps.length>=2||s.maker===seat)&&power(trumps[0],T)>=198)return trumps[0];
+    const aces=L.filter(c=>!isT(c,T)&&c[0]==='A');if(aces.length)return aces[0];
+    const off=L.filter(c=>!isT(c,T));return off.length?lowOf(off,T):trumps[trumps.length-1]}
   const led=effSuit(s.trick[0].card,T);let best=s.trick[0];
   for(const p of s.trick)if(power(p.card,T,led)>power(best.card,T,led))best=p;
   const bp=power(best.card,T,led),last=s.trick.length===(s.sitOut>=0?2:3);
   const winners=L.filter(c=>power(c,T,led)>bp).sort((a,b)=>power(a,T,led)-power(b,T,led));
-  if(best.seat%2===mine&&(last||bp>=105))return{t:'play',card:lowOf(L,T)};
-  if(winners.length)return{t:'play',card:winners[0]};
-  return{t:'play',card:lowOf(L,T)}}
+  if(best.seat%2===mine&&(last||bp>=105||winners.every(c=>isT(c,T)&&led!==T)))return lowOf(L,T);
+  return winners.length?winners[0]:lowOf(L,T)}
+/* Hard: remembers every card played, who is out of which suit, and only plays a card to win when no opponent still to play can beat it */
+function unseen(s,seat){const k=new Set((s.played||[]).concat(s.hands[seat],s.trick.map(p=>p.card)));
+  if(s.up0&&!s.pickedUp)k.add(s.up0);if(seat===s.dealer&&s.dDisc)k.add(s.dDisc);
+  if(s.up0&&s.pickedUp&&seat!==s.dealer){/* the dealer holds it unless played */}
+  const out=[];for(const su of SUITS)for(const r of RANKS){const c=r+su;if(!k.has(c))out.push(c)}return out}
+function hardPlay(s,seat,L){const T=s.trump,h=s.hands[seat],mine=seat%2,partner=(seat+2)%4,makers=s.maker%2===mine;
+  const un=unseen(s,seat),V=s.voids||[[],[],[],[]],active=s.sitOut>=0?3:4;
+  const opps=[0,1,2,3].filter(x=>x%2!==mine&&x!==s.sitOut);
+  const rem=[];{let x=seat;for(let i=s.trick.length+1;i<active;i++){x=nextActive(s,x);rem.push(x)}}
+  const oppRem=rem.filter(x=>x%2!==mine);
+  const unT=un.filter(c=>isT(c,T));
+  /* where the dealer took the upcard, that card is known to be in the dealer's hand */
+  const dealerHas=c=>s.pickedUp&&s.up0===c&&seat!==s.dealer&&!(s.played||[]).includes(c);
+  const risky=(card,led,who=oppRem)=>{const pc=power(card,T,led);
+    for(const o of who){const ov=V[o]||[];
+      const hi=un.filter(u=>power(u,T,led)>pc&&(!dealerHas(u)||o===s.dealer));
+      if(led===T){if(!ov.includes(T)&&hi.some(u=>isT(u,T)))return true;continue}
+      const ledLeft=un.filter(u=>effSuit(u,T)===led).length;
+      if(!ov.includes(led)&&hi.some(u=>effSuit(u,T)===led))return true;
+      if(!ov.includes(T)&&hi.some(u=>isT(u,T))&&(ov.includes(led)||ledLeft<=1))return true}
+    return false};
+  const discard=()=>{const off=L.filter(c=>!isT(c,T));const pool=off.length?off:L;
+    const cnt={};pool.forEach(c=>cnt[effSuit(c,T)]=(cnt[effSuit(c,T)]||0)+1);
+    const boss=c=>!un.some(u=>effSuit(u,T)===effSuit(c,T)&&power(u,T,effSuit(c,T))>power(c,T,effSuit(c,T)));
+    return pool.slice().sort((a,b)=>(throwVal(a,T)+(boss(a)?8:0)-(cnt[effSuit(a,T)]===1?2:0))-(throwVal(b,T)+(boss(b)?8:0)-(cnt[effSuit(b,T)]===1?2:0)))[0]};
+  if(!s.trick.length){
+    const trumps=L.filter(c=>isT(c,T)).sort((a,b)=>power(b,T)-power(a,T)),off=L.filter(c=>!isT(c,T));
+    const bossT=trumps.length&&!unT.some(u=>power(u,T)>power(trumps[0],T));
+    const oppsHaveT=unT.length>0&&opps.some(o=>!(V[o]||[]).includes(T));
+    if(makers&&oppsHaveT&&trumps.length){
+      if(bossT)return trumps[0];
+      if(s.maker===seat&&trumps.length>=2)return trumps[0];
+      if(s.maker===partner&&!s.alone)return trumps[0]}
+    const offBoss=off.filter(c=>{const su=effSuit(c,T);return !un.some(u=>effSuit(u,T)===su&&power(u,T,su)>power(c,T,su))&&!(oppsHaveT&&opps.some(o=>(V[o]||[]).includes(su)))});
+    if(offBoss.length)return offBoss.sort((a,b)=>power(b,T,b[1])-power(a,T,a[1]))[0];
+    if(!makers&&s.sitOut!==partner){const pv=off.filter(c=>{const su=effSuit(c,T);return(V[partner]||[]).includes(su)&&!(V[partner]||[]).includes(T)&&!opps.some(o=>(V[o]||[]).includes(su))});if(pv.length)return lowOf(pv,T)}
+    if(off.length){const cnt={};off.forEach(c=>cnt[c[1]]=(cnt[c[1]]||0)+1);return off.slice().sort((a,b)=>(cnt[a[1]]-cnt[b[1]])||(throwVal(a,T)-throwVal(b,T)))[0]}
+    return bossT||makers?trumps[0]:trumps[trumps.length-1]}
+  const led=effSuit(s.trick[0].card,T);let best=s.trick[0];
+  for(const p of s.trick)if(power(p.card,T,led)>power(best.card,T,led))best=p;
+  const bp=power(best.card,T,led);
+  const winners=L.filter(c=>power(c,T,led)>bp).sort((a,b)=>power(a,T,led)-power(b,T,led));
+  if(best.seat===partner){if(!oppRem.length||!risky(best.card,led))return discard();
+    const safe=winners.filter(c=>!risky(c,led));return safe.length?safe[0]:discard()}
+  if(!winners.length)return discard();
+  if(!oppRem.length)return winners[0];
+  const safe=winners.filter(c=>!risky(c,led));if(safe.length)return safe[0];
+  if(led!==T&&isT(winners[0],T))return winners[0];
+  const pLeft=rem.includes(partner);
+  return pLeft?discard():winners[winners.length-1]}
 
 /* ---------- state, hosting, relay sync (MQTT over secure websockets, no accounts) ---------- */
 const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
@@ -268,7 +325,7 @@ function status(){if(mode==='host'){if(!anyUp())return connLine('Connecting to t
     const now=Date.now(),names=S.seats.filter(p=>p&&p.type==='human'&&p.uid!==me&&now-(known.get(p.uid)||0)<60000).map(p=>p.name);
     connLine(`You're hosting table ${S.code}. ${names.length?'Connected: '+names.join(', ')+'.':'No one else has connected yet.'} Keep this page open.`)}
   else if(mode==='guest'){if(!anyUp())connLine('Connecting to the game relay…');else if(!gotState)connLine('Looking for table '+code+'…');else connLine('')}}
-function redact(s,uid){const c=clone(s),seat=c.seats.findIndex(p=>p&&p.uid===uid);c.hands=c.hands.map((h,i)=>i===seat?h:h.map(()=>'XX'));c.kitty=[];return c}
+function redact(s,uid){const c=clone(s),seat=c.seats.findIndex(p=>p&&p.uid===uid);c.hands=c.hands.map((h,i)=>i===seat?h:h.map(()=>'XX'));c.kitty=[];c.dDisc=null;return c}
 const stTopic=uid=>TOP+code+'/s/'+uid;
 function sendState(uid){pub(stTopic(uid),{type:'state',s:redact(S,uid)},true)}
 function commit(ns){ns.seq=(S?S.seq:0)+1;S=ns;render();
@@ -325,7 +382,7 @@ function closeTable(){clearTimeout(tickT);clearTimeout(waitT);clearInterval(ping
   known.clear();S=null;tickSeq=-1;connLine('')}
 function goHome(){closeTable();mode=null;code=null;delete LS.code;delete LS.role;delete LS.hostState;delete LS.hostKnown;saveLS();render()}
 const genCode=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random()*24)]).join('');
-function settings(){return{target:+$('#target').value||10,stick:$('#stick').checked}}
+function settings(){return{target:+$('#target').value||10,stick:$('#stick').checked,level:BP[$('#level').value]?$('#level').value:'normal'}}
 function remember(){LS.name=myName();saveLS()}
 function createTable(){remember();
   hostTable({code:genCode(),hostUid:me,phase:'lobby',seq:1,settings:settings(),seats:[{type:'human',uid:me,name:myName()},null,null,null],score:[0,0],log:[],hands:[[],[],[],[]],dealer:0,turn:-1},true)}
@@ -343,7 +400,7 @@ function render(){const v=!S?'home':S.phase==='lobby'?'lobby':'game';
   for(const id of['home','lobby','game'])$('#'+id).hidden=id!==v;
   if(v==='lobby')renderLobby();else if(v==='game')renderGame()}
 function renderLobby(){const m=mySeat();$('#lcode').textContent=S.code;
-  $('#lsettings').textContent=`Playing to ${S.settings.target} points${S.settings.stick?', stick the dealer':''}. Seats 1 and 3 are partners, and so are seats 2 and 4. Send friends the code or the invite link.`;
+  $('#lsettings').textContent=`Playing to ${S.settings.target} points${S.settings.stick?', stick the dealer':''}, ${(LEVELS[S.settings.level]||'Normal').toLowerCase()} computer players. Seats 1 and 3 are partners, and so are seats 2 and 4. Send friends the code or the invite link.`;
   $('#lseats').innerHTML=[0,1,2,3].map(i=>{const p=S.seats[i];
     return `<div class="lseat" style="grid-area:s${i}"><small>Seat ${i+1} · Team ${i%2+1}</small><strong>${p?esc(p.name)+(p.uid===me?' (you)':''):'Open'}</strong><em>${p?(p.uid===S.hostUid?'Host':'Ready'):'A computer plays here if no one sits'}</em>${!p?`<button data-sit="${i}">Sit here</button>`:''}</div>`}).join('')+'<div class="mid">Partners sit<br>across</div>';
   $('#lact').innerHTML=(isHost()?'<button class="ghost" data-a="copy">Copy invite link</button>':'')+(isHost()?`<p>When everyone's seated, start the game. Computer players will take the open seats.</p><button data-a="start">Start game</button>`:m>=0?'<p>Waiting for the host to start the game…</p>':'<p>Choose an open seat to join.</p>')}
@@ -354,7 +411,7 @@ function seatHTML(seat,area){const p=S.seats[seat];if(!p)return'';const tags=[];
 function renderGame(){const m=mySeat(),v=view(),me2=v%2;
   const rel=s=>(s-v+4)%4,areas=['b','l','t','r'],cell=[[3,2],[2,1],[1,2],[2,3]];
   const tr=S.trump?`<span class="s" style="color:${S.trump==='H'||S.trump==='D'?'var(--red)':'inherit'}">${SYM[S.trump]}</span>${NAME[S.trump]} are trump`:`<span class="s">–</span>No trump yet`;
-  $('#top').innerHTML=`<div class="sc"><span>${teamName(me2)}</span><b>${S.score[me2]}</b><small class="muted">${S.tricks[me2]} tricks this hand</small></div><div class="trump">${tr}<br><small class="muted">Hand ${S.hand} · to ${S.settings.target}</small></div><div class="sc r"><span>${teamName(1-me2)}</span><b>${S.score[1-me2]}</b><small class="muted">${S.tricks[1-me2]} tricks this hand</small></div>`;
+  $('#top').innerHTML=`<div class="sc"><span>${teamName(me2)}</span><b>${S.score[me2]}</b><small class="muted">${S.tricks[me2]} tricks this hand</small></div><div class="trump">${tr}<br><small class="muted">Hand ${S.hand} · to ${S.settings.target} · ${LEVELS[S.settings.level]||'Normal'} computers</small></div><div class="sc r"><span>${teamName(1-me2)}</span><b>${S.score[1-me2]}</b><small class="muted">${S.tricks[1-me2]} tricks this hand</small></div>`;
   let center='';
   if(S.phase==='bid1')center=`<div style="grid-area:2/2">${cardHTML(S.upcard)}</div><div style="grid-area:3/1/4/4;font-size:14px">${esc(nm(S,S.dealer))} turned this card up</div>`;
   else if(S.phase==='bid2')center=`<div class="msg">The ${NAME[S.turnedDown]} were turned down. Players can name any other suit as trump.</div>`;
