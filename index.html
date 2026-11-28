@@ -143,7 +143,6 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;d
   <div class="felt" id="felt"></div>
   <div class="act" id="act"></div>
   <div class="hand" id="hand"></div>
-  <details id="review" hidden><summary>Review this hand's tricks</summary><div class="tbl" id="rev"></div></details>
   <details id="menu"><summary>Table and players</summary><div class="tbl" id="tbl"></div></details>
 </section>
 
@@ -470,10 +469,7 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;
     const order=c=>{const su=effSuit(c,T),gi=T&&su===T?-1:SUITS.indexOf(su);return gi*1000-power(c,T,su)};
     $('#hand').innerHTML=h.slice().sort((a,b)=>order(a)-order(b)).map(c=>`<button class="card ${isRed(c)?'red':''} ${ok.has(c)?'ok':''}" data-card="${c}" ${ok.has(c)?'':'disabled'} aria-label="${rk(c)} of ${NAME[c[1]]}"><b>${rk(c)}</b><i>${SYM[c[1]]}</i><span class="c2">${rk(c)}</span></button>`).join('')}
   else $('#hand').innerHTML='';
-  $('#review').hidden=!S.settings.renege;
-  if(S.settings.renege)$('#rev').innerHTML=(S.tricksLog||[]).length?S.tricksLog.map((t,i)=>`<div><span>Trick ${i+1}: ${t.cards.map((p,j)=>(p.seat===m?'You':esc(nm(S,p.seat)))+' '+rk(p.card)+SYM[p.card[1]]+(j===0?' (led)':'')).join(', ')}</span><span class="muted">Won by ${t.winner===m?'you':esc(nm(S,t.winner))}</span></div>`).join(''):'<div><span class="muted">No tricks finished yet this hand.</span></div>';
-  const lt=S.lastTrick?`<div><span>Last trick: ${S.lastTrick.cards.map(p=>esc(nm(S,p.seat))+' '+rk(p.card)+SYM[p.card[1]]).join(', ')}. Won by ${esc(nm(S,S.lastTrick.winner))}.</span></div>`:'';
-  $('#tbl').innerHTML=(online()?`<div><span>Table code <b>${esc(S.code)}</b></span><span class="muted">${isHost()?'You are hosting':'Hosted by '+esc((S.seats.find(p=>p&&p.uid===S.hostUid)||{name:'someone'}).name)}</span></div>`:'<div><span>Practice game on this device</span></div>')+lt+
+  $('#tbl').innerHTML=(online()?`<div><span>Table code <b>${esc(S.code)}</b></span><span class="muted">${isHost()?'You are hosting':'Hosted by '+esc((S.seats.find(p=>p&&p.uid===S.hostUid)||{name:'someone'}).name)}</span></div>`:'<div><span>Practice game on this device</span></div>')+
     S.seats.map((p,i)=>`<div><span>Seat ${i+1} (team ${i%2+1}): ${esc(p?p.name:'—')}${p&&p.type==='bot'?' · computer':''}${p&&p.uid===me?' · you':''}</span>${isHost()&&online()&&p&&p.type==='human'&&p.uid!==me?`<button class="ghost" data-bot="${i}">Swap in a computer</button>`:''}</div>`).join('')+
     `<div class="row"><button class="ghost" data-a="leave">Leave table</button></div>`}
 
