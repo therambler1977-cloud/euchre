@@ -373,8 +373,8 @@ function hostTick(){if(!isHost()||tickSeq===S.seq)return;tickSeq=S.seq;clearTime
   const later=(ms,f)=>{tickT=setTimeout(()=>{if(S&&S.seq===q&&isHost())f()},ms)};
   if(ph==='drawDealer')later(S.draws.length*450+3000,()=>{const s=clone(S);deal(s);log(s,nm(s,s.dealer)+' got the first black Jack and deals');commit(s)});
   else if(ph==='trickEnd')later(2000,()=>commit(botRenege(S,'trick')||advanceTrick(clone(S))));
-  else if(ph==='handEnd'){if(S.settings.renege&&!(S.result&&S.result.renege))later(2500,()=>{const ns=botRenege(S,'hand');if(ns)return commit(ns);tickT=setTimeout(()=>{if(S&&S.seq===q&&isHost())commit(finishHand(clone(S)))},6500)});
-    else later(S.result&&S.result.renege?6500:4800,()=>commit(finishHand(clone(S))))}
+  else if(ph==='handEnd'){if(S.settings.renege&&!(S.result&&S.result.renege))later(1000,()=>{const ns=botRenege(S,'hand');if(ns)return commit(ns);tickT=setTimeout(()=>{if(S&&S.seq===q&&isHost())commit(finishHand(clone(S)))},1000)});
+    else later(S.result&&S.result.renege?4000:2000,()=>commit(finishHand(clone(S))))}
   else if(['bid1','bid2','discard','play'].includes(ph)&&S.seats[S.turn]&&S.seats[S.turn].type==='bot')
     later(650+Math.random()*550+(ph==='bid1'&&!S.passes?DEAL_MS:0),()=>{const ns=apply(S,S.turn,botAct(S,S.turn));if(ns)commit(ns)})}
 function handleJoin(s0,uid,name,pref){const s=clone(s0);name=String(name||'Player').slice(0,16);
@@ -449,9 +449,15 @@ function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioConte
 document.addEventListener('pointerdown',()=>{if(soundOn)audio()},{passive:true});
 function tone(f,t,d,v=.16){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.03)}
 function snd(kind){if(!soundOn||!AC||AC.state!=='running')return;const t=AC.currentTime;
-  try{if(kind==='card'||kind==='deal'){const len=kind==='deal'?.045:.075,buf=AC.createBuffer(1,Math.ceil(AC.sampleRate*len),AC.sampleRate),d=buf.getChannelData(0);
+  try{if(kind==='deal'){const len=.22,buf=AC.createBuffer(1,Math.ceil(AC.sampleRate*len),AC.sampleRate),d=buf.getChannelData(0);
+      for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+      const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=buf;f.type='bandpass';f.Q.value=1.1;
+      f.frequency.setValueAtTime(500,t);f.frequency.exponentialRampToValueAtTime(1600,t+len*.8);
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.28,t+len*.35);g.gain.exponentialRampToValueAtTime(.001,t+len);
+      s.connect(f).connect(g).connect(AC.destination);s.start(t);s.stop(t+len)}
+    else if(kind==='card'){const len=.075,buf=AC.createBuffer(1,Math.ceil(AC.sampleRate*len),AC.sampleRate),d=buf.getChannelData(0);
       for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
-      const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=buf;f.type='bandpass';f.frequency.value=kind==='deal'?2800:1700;f.Q.value=.9;g.gain.value=kind==='deal'?.3:.55;s.connect(f).connect(g).connect(AC.destination);s.start(t)}
+      const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=buf;f.type='bandpass';f.frequency.value=1700;f.Q.value=.9;g.gain.value=.55;s.connect(f).connect(g).connect(AC.destination);s.start(t)}
     else if(kind==='turn'){tone(660,t,.14);tone(880,t+.13,.22)}
     else if(kind==='win'){tone(523,t,.14);tone(659,t+.11,.14);tone(784,t+.22,.32)}
     else if(kind==='lose'){tone(392,t,.2,.13);tone(311,t+.18,.36,.13)}}catch(e){}}
@@ -527,8 +533,8 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;const oldRects={};docume
   $('#felt').innerHTML=[1,2,3].map(r=>seatHTML((v+r)%4,areas[r])).join('')+`<div class="center">${center}</div>`+seatHTML(v,'b');
   const myTurn=m>=0&&S.turn===m,locked=lockSeq===S.seq&&Date.now()-lockAt<6000,dis=locked?'disabled':'';let A='';
   if(m<0)A=S.seats.some(p=>p&&p.type==='bot')?`<p>You're watching this game.</p><button data-a="takeSeat">Take a computer's seat</button>`:`<p>You're watching. The table is full.</p>`;
-  else if(myTurn&&S.phase==='bid1'){const U=S.upcard[1],dl=m===S.dealer,pd=(m+2)%4===S.dealer;
-    A=`<p>${dl?'Pick up':'Order up'} the ${rk(S.upcard)}${SYM[U]} to make ${NAME[U]} trump?${pd?' Your partner is the dealer and would get the card.':''}</p><button data-a="order" ${dis}>${dl?'Pick it up':'Order it up'}</button><button data-a="alone" ${dis}>Go alone</button><button data-a="pass" class="ghost" ${dis}>Pass</button>`}
+  else if(myTurn&&S.phase==='bid1'){const U=S.upcard[1],dl=m===S.dealer;
+    A=`<p>${dl?'Pick up':'Order up'} the ${rk(S.upcard)}${SYM[U]} to make ${NAME[U]} trump?</p><button data-a="order" ${dis}>${dl?'Pick it up':'Order it up'}</button><button data-a="alone" ${dis}>Go alone</button><button data-a="pass" class="ghost" ${dis}>Pass</button>`}
   else if(myTurn&&S.phase==='bid2'){const stuck=m===S.dealer&&S.settings.stick;
     A=`<p>${stuck?'Stick the dealer: you have to name trump.':'Name a trump suit or pass.'}</p>${SUITS.filter(x=>x!==S.turnedDown).map(x=>`<button class="ghost suitb ${x==='H'||x==='D'?'red':''}" data-call="${x}" aria-label="${NAME[x]}" ${dis}>${SYM[x]}</button>`).join('')}<label class="chk"><input type="checkbox" id="aloneChk"> Go alone</label>${stuck?'':`<button data-a="pass" class="ghost" ${dis}>Pass</button>`}`}
   else if(myTurn&&S.phase==='discard')A='<p>Tap a card in your hand to discard it.</p>';
