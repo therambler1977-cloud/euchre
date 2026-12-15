@@ -111,6 +111,24 @@ details.hr{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px
 .center .msg{max-width:none}
 @media(min-width:700px){.bids{grid-template-columns:repeat(13,minmax(0,42px));gap:5px;width:auto}.bids button{min-height:40px}}
 @media(max-width:600px){#felt.res .seat[style*='grid-area:l'],#felt.res .seat[style*='grid-area:r']{display:none}#felt.res .center{grid-area:2/1/3/4}.rsw{grid-template-columns:1fr}.bids{grid-template-columns:repeat(7,minmax(0,40px));gap:5px}.bids button{min-height:40px}}
+/* training and replay */
+#coachBtn{position:absolute;top:clamp(14px,2.2vw,24px);left:clamp(14px,2.2vw,24px);min-height:36px;padding:0 10px;font-size:14px;display:inline-flex;gap:6px;align-items:center;border:1.5px solid rgba(255,255,255,.4);background:rgba(0,0,0,.22);color:#f3f6ef}
+#coachBtn[aria-pressed=true]{background:var(--brass);color:#2a1d05;border-color:var(--brass)}
+.coach{margin:0 0 6px;padding:8px 12px 10px;border-radius:14px;background:light-dark(#eef6ff,#10263a);border:1.5px solid light-dark(#b9d6f2,#28507a);font-size:15px;line-height:1.4}
+.coach p{margin:6px 0 0}.coach .note{padding:6px 8px;border-radius:8px;background:light-dark(#fff,#0b1a12)}
+.coach button.sm{min-height:36px;padding:0 12px;font-size:14px;margin-right:8px}
+.lad{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.lt{font-weight:700;font-size:13px;margin-right:4px}
+.chip{display:inline-flex;flex-direction:column;align-items:center;min-width:30px;padding:2px 5px;border-radius:6px;background:var(--card);color:#1a1d22;font-weight:800;font-family:Alegreya,serif;font-size:15px;line-height:1.1;border:2px solid #d8d3c4}
+.chip.red{color:var(--red)}.chip small{font-family:"Alegreya Sans",sans-serif;font-size:10px;font-weight:500;color:#555}
+.chip.mine{border-color:var(--brass);box-shadow:0 0 0 1px var(--brass)}.chip.gone{opacity:.35;text-decoration:line-through}
+.lk{font-size:12px;color:var(--mut);display:inline-flex;gap:5px;align-items:center;margin-left:auto}
+.lk i{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--card);border:2px solid var(--brass)}.lk i.gone{border-color:#d8d3c4;opacity:.35}
+.hand button.card.hint{box-shadow:0 0 0 4px #4ea1ff,0 8px 16px rgba(0,0,0,.3);transform:translateY(-12px);position:relative;z-index:2}
+.tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;margin:4px 0 8px;padding:8px 12px;border-radius:12px;border:1px dashed var(--line);text-align:center}
+.tools.on{border:2px solid #4ea1ff;background:light-dark(#eef6ff,#10263a)}
+.tools label{flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}.tools select{min-height:40px}.tools p{margin:0;width:100%}
+@media(max-width:600px){#coachBtn{min-height:34px;padding:0 8px}#coachBtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.lk{margin-left:0;width:100%}}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#13231a;color:#fff;padding:10px 16px;border-radius:10px;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 #toast.on{opacity:1}
 @media(max-width:600px){.hero{grid-template-columns:1fr}.fan{height:170px}.fan .card{width:76px}.felt{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);padding:8px;border-radius:20px}.sc b{font-size:28px}.lseats{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"s2 s3" "s1 s0";}.mid{display:none}}
@@ -185,9 +203,11 @@ details.hr{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px
 
 <section id="game" hidden>
   <div class="top" id="top"></div>
-  <div class="fw"><div class="felt" id="felt"></div><button id="snd" class="ghost sm" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="waves"/></svg><span>Sound on</span></button></div>
+  <div class="fw"><div class="felt" id="felt"></div><button id="snd" class="ghost sm" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="waves"/></svg><span>Sound on</span></button><button id="coachBtn" aria-pressed="false" title="Training mode: tips, hints and the trump ladder"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3 1 9l11 6 9-4.9V17h2V9L12 3zm-6.8 9.6V16c0 1.9 3 3.5 6.8 3.5s6.8-1.6 6.8-3.5v-3.4L12 16.3l-6.8-3.7z"/></svg><span>Training</span></button></div>
   <div class="status" id="act" role="status" aria-live="polite"></div>
+  <div class="coach" id="coach" hidden></div>
   <div class="hand" id="hand"></div>
+  <div class="tools" id="tools" hidden></div>
   <details id="menu"><summary>Table and players</summary><div class="tbl" id="tbl"></div></details>
 </section>
 
@@ -402,10 +422,10 @@ function status(){if(mode==='host'){if(!anyUp())return connLine('Connecting to t
 function redact(s,uid){const c=clone(s),seat=c.seats.findIndex(p=>p&&p.uid===uid);c.hands=c.hands.map((h,i)=>i===seat?h:h.map(()=>'XX'));c.reneges=[];return c}
 const stTopic=uid=>TOP+code+'/s/'+uid;
 function sendState(uid){pub(stTopic(uid),{type:'state',s:redact(S,uid)},true)}
-function commit(ns){ns.seq=(S?S.seq:0)+1;S=ns;render();
+function commit(ns){ns.seq=(S?S.seq:0)+1;S=ns;trackHand();render();
   if(mode==='host'){for(const u of known.keys())sendState(u);LS.hostState=S;LS.hostKnown=[...known.keys()];saveLS();status()}
   hostTick()}
-function hostTick(){if(!isHost()||tickSeq===S.seq)return;tickSeq=S.seq;clearTimeout(tickT);const q=S.seq,ph=S.phase;
+function hostTick(){if(!isHost()||tickSeq===S.seq)return;tickSeq=S.seq;if(replay&&['handEnd','gameEnd'].includes(S.phase))return;clearTimeout(tickT);const q=S.seq,ph=S.phase;
   const later=(ms,f)=>{tickT=setTimeout(()=>{if(S&&S.seq===q&&isHost())f()},ms)};
   if(ph==='drawDealer')later(S.draws.length*450+2600,()=>{const s=clone(S);deal(s);log(s,nm(s,s.dealer)+' drew the high card and deals');commit(s)});
   else if(ph==='trickEnd')later(2000,()=>commit(botRenege(S,'trick')||advanceTrick(clone(S))));
@@ -453,7 +473,7 @@ function sendAct(a){if(!S)return;
   if(mode!=='guest')return;if(!anyUp())toast('Reconnecting… your move will go through when the connection is back.');
   lockSeq=S.seq;lockAt=Date.now();render();setTimeout(render,6100);
   pub(TOP+code+'/act',{type:'act',uid:me,n:rnd()+rnd(),seq:S.seq,a},false)}
-function closeTable(){clearTimeout(tickT);clearTimeout(waitT);clearInterval(pingT);
+function closeTable(){replay=null;realS=null;hist=null;lastHand=null;toolsHTMLCache='';coachHTMLCache='';coachNote=null;pendingRenege=null;clearTimeout(tickT);clearTimeout(waitT);clearInterval(pingT);
   if(mode==='host'&&code)for(const u of known.keys()){pub(stTopic(u),{type:'bye'},false);pub(stTopic(u),null,true)}
   const cs=clients;clients=[];setTimeout(()=>{for(const c of cs)try{c.end()}catch(e){}},400);
   known.clear();S=null;tickSeq=-1;connLine('')}
@@ -583,7 +603,7 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;const oldRects={};docume
     const side=t=>`<div class="rs"><b>${teamName(t)} ${fmt(R.teams[t].pts)}</b>${R.teams[t].lines.map(l=>`<span>${l.who!==undefined?(l.who===m?'You':esc(nm(S,l.who)))+': ':''}${esc(l.text)} <em>${fmt(l.pts)}</em></span>`).join('')}</div>`;
     const top=R.renege?`<p>${who(R.offender).replace(/^./,c=>c.toUpperCase())} reneged, and ${who(R.caller)} caught it. The hand ends there.</p>`:'';
     const W=S.gameWinner;
-    center=`<div class="msg result">${top}<div class="rsw">${side(me2)}${side(1-me2)}</div>${S.phase==='gameEnd'?`<p class="gw">${teamName(W)} ${m>=0&&W===m%2?'win':'wins'} the game, ${S.score[W]} to ${S.score[1-W]}!</p>`:`<small>Next hand coming up…${S.settings.renege&&!R.renege?' There\'s still time to call a renege.':''}</small>`}</div>`}
+    center=`<div class="msg result">${top}<div class="rsw">${side(me2)}${side(1-me2)}</div>${S.phase==='gameEnd'&&!replay?`<p class="gw">${teamName(W)} ${m>=0&&W===m%2?'win':'wins'} the game, ${S.score[W]} to ${S.score[1-W]}!</p>`:`<small>${replay?'Replay finished.':'Next hand coming up…'}${S.settings.renege&&!R.renege?' There\'s still time to call a renege.':''}</small>`}</div>`}
   $('#felt').innerHTML=[1,2,3].map(r=>seatHTML((v+r)%4,areas[r])).join('')+`<div class="center">${center}</div>`+seatHTML(v,'b');
   $('#felt').classList.toggle('res',!!S.result&&['handEnd','gameEnd'].includes(S.phase));
   const myTurn=m>=0&&S.turn===m,locked=lockSeq===S.seq&&Date.now()-lockAt<6000,dis=locked?'disabled':'';let A='';
@@ -599,6 +619,7 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;const oldRects={};docume
   else if(S.phase==='drawDealer')A='<p class="wait">Each player draws a card. High card deals.</p>';
   else if(S.phase==='handEnd'&&S.result)A=`<p class="wait">Hand over: ${teamName(me2)} ${fmt(S.result.teams[me2].pts)}, ${teamName(1-me2).toLowerCase()} ${fmt(S.result.teams[1-me2].pts)}</p>`;
   if(S.settings.renege&&m>=0&&['play','trickEnd','handEnd'].includes(S.phase)&&!(S.result&&S.result.renege)&&!(S.falseCalls||[]).includes(m))A+=`<button class="ghost" data-a="renege" ${dis}>Call renege</button>`;
+  if(replay&&['handEnd','gameEnd'].includes(S.phase))A=replayDoneHTML();
   if(locked)A+='<p class="muted">Sending…</p>';
   const ev=(S.log||[]).slice(-1)[0];
   $('#act').className='status'+(myTurn&&!locked?' you':'');
@@ -610,23 +631,127 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;const oldRects={};docume
   else $('#hand').innerHTML='';
   fitHand();
   afterRender(m,oldRects,myTurn);
+  renderCoach(m,myTurn);renderTools();
   $('#tbl').innerHTML=`<div><span>House rules: ${esc(rulesText(S.settings))}</span></div>`+(online()?`<div><span>Table code <b>${esc(S.code)}</b></span><span class="muted">${isHost()?'You are hosting':'Hosted by '+esc((S.seats.find(p=>p&&p.uid===S.hostUid)||{name:'someone'}).name)}</span></div>`:'<div><span>Practice game on this device</span></div>')+
     S.seats.map((p,i)=>`<div><span>Seat ${i+1} (team ${i%2+1}): ${esc(p?p.name:'—')}${p&&p.type==='bot'?' · computer':''}${p&&p.uid===me?' · you':''}</span>${isHost()&&online()&&p&&p.type==='human'&&p.uid!==me?`<button class="ghost" data-bot="${i}">Swap in a computer</button>`:''}</div>`).join('')+
     `<div class="row"><button class="ghost" data-a="leave">Leave table</button></div>`}
 
+/* ---------- coaching for Spades ---------- */
+const G={
+  trickNo:s=>(s.tricksLog||[]).length+1,
+  cardName:c=>cardName(c),
+  snapKey(s){if(s.phase==='bid'&&s.bids.every(b=>b===null))return{start:true,label:'the start (bidding)'};
+    if(s.phase==='play'&&!s.trick.length){const n=G.trickNo(s);return{label:'trick '+n+(n===1?' (first lead)':'')}}return null},
+  outcome(s){const R=s.result,m=mySeat(),t=m>=0?m%2:0;if(!R)return'';
+    return `${teamName(t)} ${fmt(R.teams[t].pts)}, ${teamName(1-t).toLowerCase()} ${fmt(R.teams[1-t].pts)}`+(R.renege?' after a renege':'')},
+  ladder(m){const L=(S.settings.jokers?['XB','XL']:[]).concat(RANKS.slice().reverse().map(r=>r+'S')),gone=new Set(S.played||[]),mine=new Set(S.hands[m]||[]);
+    return '<span class="lt">Trump (spades), highest to lowest</span>'+L.map(c=>`<span class="chip ${isRed(c)?'red':''} ${gone.has(c)?'gone':''} ${mine.has(c)?'mine':''}">${isJoker(c)?(c==='XB'?'Big★':'Little★'):rk(c)+'♠'}</span>`).join('')+
+      `<span class="lk"><i class="mine"></i>in your hand <i class="gone"></i>already played</span>`},
+  bidAdvice(m){if(S.settings.blindNil&&!S.looked[m])return '<b>Coach:</b> Blind Nil scores 200 if you take no tricks and costs 200 if you take any. It\'s a gamble, usually saved for when your team is far behind.';
+    const a=coachPick(m);if(!a)return'';const e=estimate(S.hands[m],!!S.settings.jokers),part=(m+2)%4;
+    if(a.nil)return `<b>Coach:</b> bid Nil. You have no aces, no high spades and plenty of low cards, so you can probably avoid taking any tricks. Your partner will try to cover you.`;
+    return `<b>Coach:</b> bid ${a.n}. Counting your aces, high spades and the short suits you can trump, your hand is worth about <b>${e.toFixed(1)}</b> tricks.`+(S.bids[part]!==null?` Your partner bid ${bidText(S,part).replace('Bid ','')}, so your team would need ${S.nil[part]?a.n:a.n+S.bids[part]}.`:'')},
+  reason(s,m,card){const part=(m+2)%4,mine=m%2,myNil=s.nil[m]&&s.taken[m]===0,partNil=s.nil[part]&&s.taken[part]===0;
+    const contract=[mine,mine+2].reduce((a,p)=>a+(s.nil[p]?0:s.bids[p]),0),took=[mine,mine+2].reduce((a,p)=>a+(s.nil[p]?0:s.taken[p]),0),need=contract-took;
+    const oppNil=[(m+1)%4,(m+3)%4].some(o=>s.nil[o]&&s.taken[o]===0);
+    if(!s.trick.length){if(myNil)return 'You bid Nil, so lead a low card that is unlikely to win.';
+      if(partNil)return 'Your partner bid Nil, so lead high and take tricks for them.';
+      if(oppNil)return 'An opponent bid Nil, so lead low and make them win something.';
+      if(suitOf(card)==='S')return 'Leading spades pulls trump out of the opponents\' hands.';
+      if(rankIdx(card)>=12)return 'Lead an ace to take a sure trick.';
+      return need<=0?'Your team has made its bid, so lead low to avoid extra tricks (bags).':'Lead a low card from a long suit and save your winners.'}
+    const led=suitOf(s.trick[0].card);let best=s.trick[0];for(const p of s.trick)if(power(p.card,led)>power(best.card,led))best=p;
+    const wins=power(card,led)>power(best.card,led);
+    if(myNil)return wins?'Every card you can play here wins, so at least get rid of your highest one.':'You bid Nil, so play the highest card that still loses this trick.';
+    if(partNil&&wins)return 'Win this trick so your Nil partner doesn\'t have to.';
+    if(oppNil&&!wins&&s.nil[best.seat])return 'The Nil bidder is winning this trick, so stay under them.';
+    if(!wins&&need<=0)return 'Your team has made its bid, so dodge this trick to avoid bags.';
+    if(best.seat===part&&!wins)return 'Your partner is winning this trick, so throw a low card.';
+    if(wins&&suitOf(card)==='S'&&led!=='S')return `You're out of ${NAME[led]}, so trump with a spade.`;
+    if(wins)return s.trick.length===3?'You play last, so win with the cheapest card that takes the trick.':'This card should win the trick.';
+    return 'You can\'t win this trick, so throw your lowest card.'},
+  mistake(adv,card,m){const part=(m+2)%4,tr=adv.trick;if(!tr.length)return'';const led=suitOf(tr[0].card);let best=tr[0];
+    for(const p of tr)if(power(p.card,led)>power(best.card,led))best=p;
+    if(best.seat===part&&!S.nil[part]&&power(card,led)>power(best.card,led))return '<b>You took a trick your partner was already winning.</b>';
+    return''},
+  isLegal:(s,m,card)=>legal(s.hands[m],s).includes(card),
+  renegeText(s,m,card){if(!s.trick.length){if(firstLead2C(s)&&s.hands[m].includes('2C'))return 'The first lead has to be the 2 of clubs.';
+      return 'Spades aren\'t broken yet, and you have other suits you could lead.'}
+    return `${NAME[suitOf(s.trick[0].card)]} were led and you still have one. Playing ${G.cardName(card)} would be a renege.`},
+  tips:['Count sure tricks: aces, the King of spades with another spade to protect it, and extra length in spades.',
+    'Bags add up. Once your team has made its bid, try to lose tricks.',
+    'Protect a partner\'s Nil by playing your high cards before they have to play.',
+    'To set an opponent\'s Nil, lead low cards in suits they still hold.',
+    'Spades can\'t be led until one has been played on another suit, unless you have nothing but spades.',
+    'Being out of a suit lets you trump it with a low spade. Short suits are worth tricks.',
+    'Setting the other team costs them 10 points per trick they bid, which is often worth more than a few of your own bags.',
+    'Keep track of the high spades. Once the Ace and King are gone, your Queen may be the boss.']};
+
+/* ---------- training mode and replay (shared by every game; game rules come from G) ---------- */
+let coachOn=LS.coach===true,coachNote=null,hintKey='',lastAdvice=null,pendingRenege=null,coachHTMLCache='';
+let hist=null,lastHand=null,replay=null,realS=null,replayPick=0,toolsHTMLCache='';
+const turnKeyNow=()=>S.hand+'|'+S.phase+'|'+S.turn+'|'+(S.trick||[]).length+'|'+G.trickNo(S);
+function setCoach(on){coachOn=on;LS.coach=on;saveLS();coachNote=null;const b=$('#coachBtn');if(b){b.setAttribute('aria-pressed',on);b.querySelector('span').textContent=on?'Training on':'Training'}if(S)render()}
+function coachPick(m){const s=clone(S);s.settings.level='hard';try{const a=botAct(s,m);return a}catch(e){return null}}
+function trackHand(){if(mode!=='local'||replay||!S||!S.hand)return;
+  const k=G.snapKey(S);
+  if(k&&k.start&&(!hist||hist.hand!==S.hand))hist={hand:S.hand,snaps:[]};
+  if(!hist||hist.hand!==S.hand)return;
+  if(k&&!hist.snaps.some(x=>x.label===k.label))hist.snaps.push({label:k.label,s:clone(S)});
+  if(S.result&&['handEnd','gameEnd'].includes(S.phase)&&hist.snaps.length){lastHand={hand:S.hand,snaps:hist.snaps,outcome:G.outcome(S)};if(replayPick>=hist.snaps.length)replayPick=0}}
+function startReplay(i){if(!lastHand||!lastHand.snaps[i]||mode!=='local')return;const snap=lastHand.snaps[i];
+  if(!replay)realS=clone(S);clearTimeout(tickT);tickSeq=-1;
+  replay={hand:lastHand.hand,label:snap.label,orig:lastHand.outcome,pick:i};
+  S=clone(snap.s);S.seq=(realS.seq||0)+1;dealKey='';prevTrick=[];coachNote=null;hintKey='';render();hostTick()}
+function endReplay(){if(!replay)return;clearTimeout(tickT);S=realS;realS=null;replay=null;tickSeq=-1;coachNote=null;hintKey='';
+  dealKey=S.code+'|'+S.hand+'|'+S.dealer;prevTrick=['play','trickEnd'].includes(S.phase)?(S.trick||[]).map(p=>p.seat+':'+p.card):[];render();hostTick()}
+function replayDoneHTML(){return `<p>Replay finished. This time: ${esc(G.outcome(S))}. Originally: ${esc(replay.orig)}.</p><button data-a="replayAgain">Replay again</button><button class="ghost" data-a="replayBack">Back to the game</button>`}
+function renderTools(){const T=$('#tools');if(!T)return;let html='';
+  if(mode==='local'){
+    if(replay)html=`<p><b>Replay:</b> hand ${replay.hand} from ${esc(replay.label)}. Your real game is paused, and nothing here counts.</p><button class="ghost" data-a="replayBack">Back to the game</button>`;
+    else if(lastHand)html=`<label>Replay hand ${lastHand.hand} from <select id="replayFrom">${lastHand.snaps.map((x,i)=>`<option value="${i}" ${i===replayPick?'selected':''}>${esc(x.label)}</option>`).join('')}</select></label><button class="ghost" data-a="replay">Replay</button><small class="muted">Try different choices with the same cards. Your real game waits while you do.</small>`;
+    else html='<small class="muted">When a hand finishes, you can replay it here with the same cards and try different choices.</small>'}
+  T.hidden=!html;T.classList.toggle('on',!!replay);if(html!==toolsHTMLCache){toolsHTMLCache=html;T.innerHTML=html}}
+function evalMyPlay(m){/* compare the card you just played with what the coach would have played */
+  if(!lastAdvice||lastAdvice.hand!==S.hand||lastAdvice.done)return;
+  const n=G.trickNo(S),pool=(S.trick||[]).map(p=>({p,n})).concat(S.lastTrick?S.lastTrick.cards.map(p=>({p,n:n-1})):[]),hit=pool.find(x=>x.p.seat===m&&x.n===lastAdvice.trickNo),mine=hit&&hit.p;
+  if(!mine)return;lastAdvice.done=true;const extra=G.mistake(lastAdvice,mine.card,m);
+  if(mine.card===lastAdvice.card)coachNote={key:lastAdvice.key,html:`<b>Good play.</b> ${G.cardName(mine.card)} is what the coach would play too.${extra?' '+extra:''}`};
+  else coachNote={key:lastAdvice.key,html:`${extra?extra+' ':''}You played ${G.cardName(mine.card)}. The coach would have played <b>${G.cardName(lastAdvice.card)}</b>: ${esc(lastAdvice.reason)}`}}
+function renderCoach(m,myTurn){const C=$('#coach');if(!C)return;
+  if(!coachOn||m<0||!S||S.phase==='drawDealer'){C.hidden=true;if(coachHTMLCache){coachHTMLCache='';C.innerHTML=''}return}
+  evalMyPlay(m);
+  const tk=turnKeyNow();let adv='';
+  if(pendingRenege&&pendingRenege.key===tk)adv=`<b>Careful:</b> ${pendingRenege.text} Tap the card again if you want to play it anyway.`;
+  else if(myTurn&&['bid','bid1','bid2'].includes(S.phase))adv=G.bidAdvice(m);
+  else if(myTurn&&['play','discard'].includes(S.phase)){const a=coachPick(m);
+    if(a&&a.card){if(!lastAdvice||lastAdvice.key!==tk)lastAdvice={key:tk,hand:S.hand,card:a.card,reason:G.reason(S,m,a.card),trick:clone(S.trick||[]),trickNo:G.trickNo(S),phase:S.phase,done:S.phase==='discard'};
+      adv=hintKey===tk?`<b>Hint:</b> ${S.phase==='discard'?'discard':'play'} ${G.cardName(a.card)}. ${esc(lastAdvice.reason)}`:`<button class="ghost sm" data-a="hint">Show a hint</button><span class="muted">${coachNote&&coachNote.html?'':'Think it through, then check the coach if you want.'}</span>`}}
+  const note=coachNote&&!(myTurn&&['bid','bid1','bid2'].includes(S.phase))?`<p class="note">${coachNote.html}</p>`:'';
+  if(!adv&&!note)adv=`<b>Tip:</b> ${esc(G.tips[(S.hand*3+G.trickNo(S))%G.tips.length])}`;
+  const html=`<div class="lad">${G.ladder(m)}</div>${note}${adv?`<p class="adv">${adv}</p>`:''}`;
+  C.hidden=false;if(html!==coachHTMLCache){coachHTMLCache=html;C.innerHTML=html}
+  if(hintKey===tk&&lastAdvice&&lastAdvice.key===tk){const b=document.querySelector(`#hand [data-card="${lastAdvice.card}"]`);if(b)b.classList.add('hint')}}
+/* training mode warns before a renege instead of letting you get caught */
+function renegeCheck(card){if(!coachOn||!S||S.phase!=='play')return true;const m=mySeat();if(m<0||S.turn!==m||G.isLegal(S,m,card))return true;
+  const tk=turnKeyNow();if(pendingRenege&&pendingRenege.key===tk&&pendingRenege.card===card){pendingRenege=null;return true}
+  pendingRenege={key:tk,card,text:G.renegeText(S,m,card)};render();return false}
+
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
-  if(b.id==='snd')return setSound(!soundOn);if(b.id==='create')return createTable();if(b.id==='solo')return solo();if(b.id==='join')return joinFromForm();
+  if(b.id==='snd')return setSound(!soundOn);if(b.id==='coachBtn')return setCoach(!coachOn);if(b.id==='create')return createTable();if(b.id==='solo')return solo();if(b.id==='join')return joinFromForm();
   if(d.sit)return sendAct({t:'join',name:myName(),seat:+d.sit});
+  if(d.card&&!renegeCheck(d.card))return;
   if(d.card)return sendAct({t:'play',card:d.card});
   if(d.bid)return sendAct(d.bid==='nil'?{t:'bid',n:0,nil:1}:d.bid==='bnil'?{t:'bid',n:0,nil:2}:{t:'bid',n:+d.bid,nil:0});
   if(d.bot){const p=S.seats[+d.bot];if(p){const ns=handleLeave(S,p.uid);if(ns)commit(ns)}return}
-  switch(d.a){case'look':return sendAct({t:'look'});case'renege':return sendAct({t:'renege'});
+  switch(d.a){case'look':return sendAct({t:'look'});case'renege':return sendAct({t:'renege'});case'hint':hintKey=turnKeyNow();return render();case'replay':return startReplay(replayPick);case'replayAgain':return startReplay(replay?replay.pick:0);case'replayBack':return endReplay();
     case'start':return startGame();case'again':return startGame();case'takeSeat':return sendAct({t:'join',name:myName(),seat:-1});
     case'copy':{const l=inviteLink();if(navigator.clipboard)navigator.clipboard.writeText(l).then(()=>toast('Invite link copied'),()=>toast(l));else toast(l);return}
     case'leave':{if(mode==='guest'&&mySeat()>=0)pub(TOP+code+'/act',{type:'act',uid:me,n:rnd()+rnd(),seq:S.seq,a:{t:'leave'}},false);return goHome()}}});
 $('#codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinFromForm()});
-$('#nameA').value=$('#nameB').value=LS.name||'';setSound(soundOn);
+$('#nameA').value=$('#nameB').value=LS.name||'';setSound(soundOn);setCoach(coachOn);
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='replayFrom')replayPick=+e.target.value});
 $('#fan').innerHTML=['TS','JS','AS','QS','KS'].map((c,i)=>cardHTML(c).replace('class="card','style="transform:translateX(-50%) rotate('+(i-2)*13+'deg)" class="card')).join('');
 {const h=(location.hash||'').slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(h))$('#codeIn').value=h}
 const ready=typeof mqtt!=='undefined';$('#create').disabled=$('#join').disabled=!ready;
