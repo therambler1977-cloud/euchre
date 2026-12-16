@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clabber · Suits and Tricks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<link rel="stylesheet" href="/shared/table.css?v=20261215d">
+<style>
+/* Clabber keeps its own teal table; everything else comes from the shared table styles */
+:root{--bg:light-dark(#e8eeee,#0a1719);--ink:light-dark(#122326,#e6eff0);--felt:#1b6070;--felt2:#11434f;--mut:light-dark(#4d6266,#9fb3b6);--pan:light-dark(#ffffff,#12262a);--line:light-dark(#cdd9da,#23403f)}
+label>input:not([type=checkbox]),label>select{width:100%;max-width:100%}
+.center .msg{max-width:38ch;width:100%}
+.result{padding:12px}.result b.big{font-family:Alegreya,serif;font-size:24px;display:block}
+.result table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.result td,.result th{padding:2px 6px;text-align:right}.result td:first-child,.result th:first-child{text-align:left}
+.result tr.tot td{border-top:1px solid rgba(255,255,255,.4);font-weight:700}
+.meld{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:var(--pan);border:1px solid var(--line);font-size:15px;display:grid;gap:4px}
+.meld:empty{display:none}
+.cchip{font-family:Alegreya,serif;font-weight:800;background:var(--card);color:var(--blk);border:1px solid #d8d3c4;border-radius:5px;padding:0 4px;margin-right:2px;white-space:nowrap}.cchip.red{color:var(--red)}
+.rules p,.rules li{max-width:70ch}.rules table{border-collapse:collapse;font-size:15px}.rules td,.rules th{padding:2px 12px 2px 0;text-align:left}
+@media(max-width:600px){.felt.res{grid-template-areas:". t ." "c c c" ". b ."}.felt.res .seat-l,.felt.res .seat-r{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p id="conn" class="conn" hidden></p>
+
+<section id="home">
+  <div class="hero">
+    <div>
+      <p style="margin:0 0 6px"><a href="/" style="color:inherit;font-weight:700">&larr; Suits and Tricks</a></p>
+      <h1>Clabber Table</h1>
+      <p>Play Clabber, the Evansville card game, on any phone, tablet or computer. One to four people can play from their own devices. Start a table, send the code to your friends, and computer players take any empty seats. Two teams play to 500, and partners sit across from each other.</p>
+      <p id="net" class="muted">Loading…</p>
+    </div>
+    <div class="fan" aria-hidden="true" id="fan"></div>
+  </div>
+  <div class="cards">
+    <div class="panel">
+      <h2>Start a table</h2>
+      <p class="muted">You'll be the host. The game runs on your device, so keep this page open while you play. If you reload, the table comes back with the same code.</p>
+      <div class="row" style="flex-direction:column;align-items:stretch">
+        <label>Your name<input id="nameA" maxlength="16" autocomplete="nickname" placeholder="e.g. Dad"></label>
+        <label>Play to<select id="target"><option value="500" selected>500 points</option><option value="300">300 points (quicker game)</option><option value="1000">1,000 points (long game)</option></select></label>
+        <label>Computer players<select id="level"><option value="easy">Easy: plays loosely and makes mistakes</option><option value="normal">Normal: solid basic play</option><option value="hard" selected>Hard: tracks every card played</option></select></label>
+        <label class="chk"><input type="checkbox" id="renege"> Play strict club rules: no hints about which cards you can play, and a team caught reneging gives the other team 162 plus their meld</label>
+        <label class="chk"><input type="checkbox" id="training"> Training mode: a coach panel for every player with tips, hints, the trump ladder and a warning before a renege</label>
+        <button id="create" disabled>Create online table</button>
+        <button id="solo" class="ghost">Practice solo vs. 3 computers</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Join a table</h2>
+      <p class="muted">Type the 4-letter code the host gives you, or open the host's invite link.</p>
+      <div class="row" style="flex-direction:column;align-items:stretch">
+        <label>Your name<input id="nameB" maxlength="16" autocomplete="nickname" placeholder="e.g. Grandma"></label>
+        <label>Table code<input id="codeIn" maxlength="4" autocapitalize="characters" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:.2em"></label>
+        <button id="join" disabled>Join table</button>
+      </div>
+    </div>
+  </div>
+  <details class="panel rules" style="margin-top:16px">
+    <summary>How Clabber works at this table</summary>
+    <p>The deck has 24 cards (9 through Ace). Everyone gets 6 cards, dealt one at a time, and the dealer's last card is turned face up. Starting left of the dealer, each player can <b>play it</b> (take that suit as trump) or pass. If everyone passes, the dealer keeps the card and there's a second round where you can name any other suit. If everyone passes again, the deal moves on. You need at least one card of the suit you make trump.</p>
+    <table><tr><th>Trump</th><th></th><th>Other suits</th><th></th></tr>
+      <tr><td>Jack</td><td>20</td><td>Ace</td><td>11</td></tr><tr><td>9</td><td>14</td><td>10</td><td>10</td></tr><tr><td>Ace</td><td>11</td><td>King</td><td>4</td></tr><tr><td>10</td><td>10</td><td>Queen</td><td>3</td></tr><tr><td>King</td><td>4</td><td>Jack</td><td>2</td></tr><tr><td>Queen</td><td>3</td><td>9</td><td>0</td></tr></table>
+    <p>Cards rank in the order shown, highest first. The last trick is worth 10 more, so every hand has 162 points in the cards.</p>
+    <p><b>Playing:</b> follow suit if you can. If you can't, you must trump, and you must beat a trump already played if you can. When trump is led, you must beat the highest trump played if you can, even over your partner.</p>
+    <p><b>Meld</b> is announced automatically as each player plays to the first trick: four Jacks (200), four of any other rank or a run of five (100), a run of four, "fifty" (50), and a run of three, "dad" (20). Runs are in one suit in the order A K Q J 10 9. Only the team with the single best meld scores its meld; if the best melds are equal runs outside trump, neither team does. <b>Bell</b> (King and Queen of trump in one hand) is worth 20 and always counts, announced when you play the second card.</p>
+    <p><b>Scoring:</b> if the team that made trump finishes with more points than the other team, both teams keep their points. If not, they went set and score nothing, and the other team keeps theirs. First team to the target wins.</p>
+    <p><b>Playing on separate devices:</b> the host's browser runs the game. Other players connect through a free public message relay. Nobody needs an account, and each device only receives its own cards.</p>
+  </details>
+</section>
+
+<section id="lobby" hidden>
+  <div class="row" style="justify-content:space-between;align-items:center">
+    <div><p class="muted" style="margin:0">Table code</p><div class="code" id="lcode"></div></div>
+    <button class="ghost" data-a="leave">Leave</button>
+  </div>
+  <p id="lsettings" class="muted"></p>
+  <div class="felt" style="display:block;min-height:0">
+    <div class="lseats" id="lseats"></div>
+  </div>
+  <div class="act" id="lact"></div>
+</section>
+
+<section id="game" hidden>
+  <div class="top" id="top"></div>
+  <div class="fw"><div class="felt" id="felt"></div><button id="snd" class="ghost sm" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="waves"/></svg><span>Sound on</span></button></div>
+  <div class="meld" id="meld" aria-live="polite"></div>
+  <div class="status" id="act" role="status" aria-live="polite"></div>
+  <div class="coach" id="coach" hidden></div>
+  <div class="hand" id="hand"></div>
+  <div class="tools" id="tools" hidden></div>
+  <details id="menu"><summary>Table and players</summary><div class="tbl" id="tbl"></div></details>
+</section>
+
+</div>
+<div id="toast" role="status"></div>
+<div id="fly" aria-hidden="true"></div>
+
+<script>
+/* Clabber table settings and hooks used by the shared table code (/shared/table.js) */
+const GAME={id:'clabber',storeKey:'clabber-table',topic:'clabber-table-v1/',clientPrefix:'cl_',fan:['JH','9H','AH','TH','KH'],teams:true,
+  settings(){return{target:+$('#target').value||500,renege:$('#renege').checked,training:$('#training').checked,level:BP[$('#level').value]?$('#level').value:'normal'}},
+  newState(b){return Object.assign(b,{score:[0,0],hands:[[],[],[],[]],dealer:0,turn:-1})},
+  startGame(s){s.score=[0,0];
+    const d=deck(),st=Math.floor(Math.random()*4),draws=[];
+    for(let i=0;i<d.length;i++){const seat=(st+i)%4;draws.push({seat,card:d[i]});if(d[i][0]==='J')break}
+    Object.assign(s,{phase:'drawDealer',draws,dealer:draws[draws.length-1].seat,turn:-1,trick:[],taken:[0,0],trump:null,turnedDown:null,maker:-1,hands:[[],[],[],[]],result:null,upcard:null,lastTrick:null,tricksLog:[],meldRes:null,ann:[null,null,null,null],bell:[0,0],tricksN:0});
+    log(s,'Dealing cards face up. The first Jack deals.');return s},
+  drawMs:s=>s.draws.length*450+3000,
+  afterDraw(s){deal(s);log(s,nm(s,s.dealer)+' got the first Jack and deals');return s},
+  redact(c,seat){c._melds=(c._melds||[]).map((m,i)=>i===seat?m:[])},
+  botPhases:['bid1','bid2','play'],turnPhases:['bid1','bid2','play'],bidPhases:['bid1','bid2'],
+  dealPhase:'bid1',freshDeal:s=>s.phase==='bid1'&&!s.passes,
+  deal:{step:80,count:24,soundEvery:2,packets(order){const pk=[];for(let r=0;r<6;r++)order.forEach(s=>pk.push({s,n:1}));return pk}},
+  trickMs:2600,resultMs:12000,renegeResultMs:8000,
+  iWonHand:(s,m)=>s.result.renege?s.result.team===m%2:s.result.add[m%2]>s.result.add[1-m%2],
+  lobbyRules:st=>`Playing to ${st.target} points${st.renege?', strict club rules':''}${st.training?', training mode on':''}.`,
+  onClick(b,d){if(d.call){sendAct({t:'call',suit:d.call});return true}
+    if(d.a==='play'){sendAct({t:'play'});return true}if(d.a==='pass'){sendAct({t:'pass'});return true}
+    if(d.a==='next'){if(isHost()&&S.phase==='handEnd')commit(finishHand(clone(S)));return true}return false}};
+</script>
+<script src="/shared/table.js?v=20261215d"></script>
+<script>
+/* ---------- cards & rules ---------- */
+const SUITS=['S','H','D','C'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};
+const RANKS=['9','T','J','Q','K','A'];
+const TORD=['Q','K','T','A','9','J'],PORD=['9','J','Q','K','T','A'];   /* low → high */
+const TPTS={J:20,'9':14,A:11,T:10,K:4,Q:3},PPTS={A:11,T:10,K:4,Q:3,J:2,'9':0};
+const RNAME={'9':'Nine',T:'Ten',J:'Jack',Q:'Queen',K:'King',A:'Ace'};
+const BOTS=['Ruby','Hank','June','Otis'];
+const isRed=c=>c[1]==='H'||c[1]==='D';
+const rk=c=>c[0]==='T'?'10':c[0];
+const pts=(c,T)=>c[1]===T?TPTS[c[0]]:PPTS[c[0]];
+function power(c,T,led){if(c[1]===T)return 200+TORD.indexOf(c[0]);if(led&&c[1]===led)return 100+PORD.indexOf(c[0]);return PORD.indexOf(c[0])}
+const hiTrump=(trick,T)=>trick.reduce((m,p)=>p.card[1]===T?Math.max(m,power(p.card,T)):m,-1);
+function legal(h,trick,T){if(!trick.length)return h.slice();const led=trick[0].card[1],hi=hiTrump(trick,T);
+  const f=h.filter(c=>c[1]===led);
+  if(f.length){if(led!==T)return f;const b=f.filter(c=>power(c,T)>hi);return b.length?b:f}
+  const t=h.filter(c=>c[1]===T);if(t.length){const b=t.filter(c=>power(c,T)>hi);return b.length?b:t}
+  return h.slice()}
+function trickWinner(trick,T){const led=trick[0].card[1];let b=trick[0];for(const p of trick)if(power(p.card,T,led)>power(b.card,T,led))b=p;return b.seat}
+function deck(){const d=[];for(const s of SUITS)for(const r of RANKS)d.push(r+s);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d}
+const log=(s,m)=>{s.log=(s.log||[]).concat(m).slice(-4)};
+const nm=(s,i)=>s.seats[i]?s.seats[i].name:'Seat '+(i+1);
+
+/* meld */
+const SEQ=['9','T','J','Q','K','A'];
+const QUAD={J:[200,9],'9':[100,8],A:[100,7],T:[100,6],K:[100,5],Q:[100,4]};
+const cmpKey=(a,b)=>{for(let i=0;i<3;i++)if(a[i]!==b[i])return a[i]-b[i];return 0};
+function meldName(m){if(m.kind==='four')return 'Four '+(m.r==='9'?'Nines':RNAME[m.r]+'s');return m.n===3?'Dad (run of three)':m.n===4?'Fifty (run of four)':'Run of '+(m.n===5?'five':'six')}
+function bestMelds(h,T){const c=[];
+  for(const r of RANKS){const cs=SUITS.map(s=>r+s);if(cs.every(x=>h.includes(x)))c.push({kind:'four',r,cards:cs,pts:QUAD[r][0],key:[QUAD[r][1],0,0]})}
+  for(const s of SUITS)for(let i=0;i<6;i++)for(let j=i+2;j<6;j++){const cs=SEQ.slice(i,j+1).map(r=>r+s);
+    if(cs.every(x=>h.includes(x))){const n=cs.length;c.push({kind:'run',n,s,cards:cs.reverse(),pts:n>=5?100:n===4?50:20,key:[n>=5?3:n===4?2:1,j,s===T?1:0]})}}
+  let best={pts:0,top:null,list:[]};
+  const top=l=>l.reduce((b,m)=>!b||cmpKey(m.key,b.key)>0?m:b,null);
+  const rec=(i,used,list,p)=>{const t=top(list);
+    if(list.length&&(p>best.pts||(p===best.pts&&best.top&&cmpKey(t.key,best.top.key)>0)))best={pts:p,top:t,list:list.slice()};
+    for(let k=i;k<c.length;k++){if(c[k].cards.some(x=>used.has(x)))continue;const u=new Set(used);c[k].cards.forEach(x=>u.add(x));list.push(c[k]);rec(k+1,u,list,p+c[k].pts);list.pop()}};
+  rec(0,new Set(),[],0);
+  return best.list.sort((a,b)=>cmpKey(b.key,a.key)).map(m=>({...m,name:meldName(m)}))}
+function resolveMeld(s){if(s.meldRes)return;const M=s._melds||[[],[],[],[]];
+  const top=t=>{let b=null;for(const seat of[t,t+2])for(const m of M[seat])if(!b||cmpKey(m.key,b.key)>0)b=m;return b};
+  const a=top(0),b=top(1);let win=-1,tie=false;
+  if(a&&!b)win=0;else if(b&&!a)win=1;else if(a&&b){const c=cmpKey(a.key,b.key);if(c>0)win=0;else if(c<0)win=1;else tie=true}
+  const p=[0,0],shown=[];
+  if(win>=0)for(const seat of[win,win+2])if(M[seat].length){shown.push({seat,melds:M[seat].map(m=>({name:m.name,cards:m.cards,pts:m.pts}))});p[win]+=M[seat].reduce((x,m)=>x+m.pts,0)}
+  s.meldRes={win,tie,pts:p,shown,none:!a&&!b};
+  if(win>=0)log(s,(win===0?nm(s,0)+' & '+nm(s,2):nm(s,1)+' & '+nm(s,3))+' score '+p[win]+' in meld');else if(tie)log(s,'The best melds tie, so no one scores meld')}
+
+function deal(s){const d=deck();s.hands=[[],[],[],[]];
+  for(let i=0;i<24;i++)s.hands[(s.dealer+1+i)%4].push(d[i]);
+  s.upcard=s.up0=d[23];
+  Object.assign(s,{trump:null,turnedDown:null,maker:-1,trick:[],taken:[0,0],tricksN:0,passes:0,phase:'bid1',turn:(s.dealer+1)%4,winner:-1,result:null,lastTrick:null,hand:(s.hand||0)+1,
+    played:[],playedBy:[[],[],[],[]],voids:[[],[],[],[]],tcap:[999,999,999,999],_melds:[[],[],[],[]],ann:[null,null,null,null],meldRes:null,bell:[0,0],bellBy:-1,lastBy:-1,reneges:[],tricksLog:[],falseCalls:[]})}
+function startPlay(s){s.phase='play';s.trick=[];s.upcard=null;s.turn=(s.dealer+1)%4;s._melds=s.hands.map(h=>bestMelds(h,s.trump))}
+function apply(s0,seat,a){
+  if(!s0||seat<0||!a)return null;const s=clone(s0),n=nm(s,seat);
+  if(a.t==='renege')return callRenege(s0,seat);
+  if(s.turn!==seat)return null;const h=s.hands[seat];
+  if(s.phase==='bid1'){
+    if(a.t==='pass'){log(s,n+' passed');s.passes++;
+      if(s.passes>=4){s.phase='bid2';s.passes=0;s.turnedDown=s.upcard[1];s.upcard=null;s.turn=(s.dealer+1)%4;log(s,'Everyone passed. '+nm(s,s.dealer)+' keeps the turned card')}
+      else s.turn=(seat+1)%4;return s}
+    if(a.t==='play'){const U=s.upcard[1];if(!h.some(c=>c[1]===U))return null;s.trump=U;s.maker=seat;log(s,n+' played it: '+NAME[U]+' are trump');startPlay(s);return s}}
+  if(s.phase==='bid2'){
+    if(a.t==='pass'){log(s,n+' passed');s.passes++;
+      if(s.passes>=4){log(s,'Everyone passed again, so the deal moves on');s.dealer=(s.dealer+1)%4;deal(s)}else s.turn=(seat+1)%4;return s}
+    if(a.t==='call'&&SUITS.includes(a.suit)&&a.suit!==s.turnedDown&&h.some(c=>c[1]===a.suit)){s.trump=a.suit;s.maker=seat;log(s,n+' played '+NAME[a.suit]);startPlay(s);return s}}
+  if(s.phase==='play'&&a.t==='play'){if(!h.includes(a.card))return null;const T=s.trump,c=a.card;
+    if(!legal(h,s.trick,T).includes(c)){if(!(s.settings.renege&&s.seats[seat].type==='human'))return null;s.reneges=(s.reneges||[]).concat(seat)}
+    if(s.trick.length){const led=s.trick[0].card[1],hi=hiTrump(s.trick,T);
+      if(c[1]!==led){if(!s.voids[seat].includes(led))s.voids[seat].push(led);
+        if(c[1]!==T){if(!s.voids[seat].includes(T))s.voids[seat].push(T)}else if(power(c,T)<hi)s.tcap[seat]=Math.min(s.tcap[seat],hi)}
+      else if(led===T&&power(c,T)<hi)s.tcap[seat]=Math.min(s.tcap[seat],hi)}
+    h.splice(h.indexOf(c),1);s.played.push(c);s.playedBy[seat].push(c);s.trick.push({seat,card:c});
+    if(s.tricksN===0&&s._melds[seat]&&s._melds[seat].length){s.ann[seat]=s._melds[seat][0].name;log(s,n+' announces '+s.ann[seat].replace(/ \(.*/,'').toLowerCase())}
+    if(c[1]===T&&(c[0]==='K'||c[0]==='Q')&&s.playedBy[seat].includes((c[0]==='K'?'Q':'K')+T)){s.bell[seat%2]+=20;s.bellBy=seat;log(s,n+': Bell! (+20)')}
+    if(s.trick.length>=4){s.winner=trickWinner(s.trick,T);s.phase='trickEnd';s.turn=-1}else s.turn=(seat+1)%4;return s}
+  return null}
+function advanceTrick(s){const w=s.winner,T=s.trump;s.taken[w%2]+=s.trick.reduce((x,p)=>x+pts(p.card,T),0);
+  s.lastTrick={cards:s.trick,winner:w};s.tricksLog.push({cards:s.trick,winner:w});s.trick=[];s.winner=-1;s.tricksN++;
+  if(s.tricksN===1)resolveMeld(s);
+  if(s.tricksN>=6){s.taken[w%2]+=10;s.lastBy=w;scoreHand(s)}else{s.phase='play';s.turn=w}return s}
+function scoreHand(s){resolveMeld(s);const mp=s.meldRes.pts,tot=[0,1].map(t=>s.taken[t]+mp[t]+s.bell[t]);
+  const mt=s.maker%2,made=tot[mt]>tot[1-mt],add=tot.slice();if(!made)add[mt]=0;
+  s.score[0]+=add[0];s.score[1]+=add[1];
+  s.result={tot,taken:s.taken.slice(),meld:mp.slice(),bell:s.bell.slice(),last:s.lastBy%2,made,maker:s.maker,add};
+  const t=s.settings.target;s.phase=!s.settings.renege&&(s.score[0]>=t||s.score[1]>=t)?'gameEnd':'handEnd';s.turn=-1}
+function callRenege(s0,seat){if(!s0.settings.renege||!['play','trickEnd','handEnd'].includes(s0.phase)||(s0.result&&s0.result.renege))return null;
+  const s=clone(s0),n=nm(s,seat),off=(s.reneges||[]).filter(x=>x%2!==seat%2);
+  if(!off.length){if((s.falseCalls||[]).includes(seat))return null;s.falseCalls=(s.falseCalls||[]).concat(seat);log(s,n+' called a renege, but no one on the other team reneged');return s}
+  const o=off[0],ben=1-o%2;resolveMeld(s);
+  if(s.phase==='handEnd'&&s.result&&s.result.add){s.score[0]-=s.result.add[0];s.score[1]-=s.result.add[1]}
+  const p=162+s.meldRes.pts[ben]+s.bell[ben];s.score[ben]+=p;
+  s.result={renege:true,team:ben,pts:p,offender:o,caller:seat,maker:s.maker};s.reneges=[];s.trick=[];s.winner=-1;s.turn=-1;s.phase='handEnd';
+  log(s,n+' caught '+nm(s,o)+' reneging');return s}
+/* proof from the table alone: a card that was illegal even counting only the cards that player showed later */
+function renegeEvidence(s,o){const tricks=(s.tricksLog||[]).map(t=>t.cards).concat([s.trick||[]]).filter(t=>t.length);
+  const mine=[];tricks.forEach((t,k)=>t.forEach((p,i)=>{if(p.seat===o)mine.push({k,i,card:p.card,prefix:t.slice(0,i)})}));
+  for(let x=0;x<mine.length;x++){const hand=mine.slice(x).map(m=>m.card);if(!legal(hand,mine[x].prefix,s.trump).includes(mine[x].card))return true}
+  return false}
+function botRenege(s,when){if(!s.settings.renege||!(s.reneges||[]).length)return null;const lv=s.settings.level;
+  for(let b=0;b<4;b++){const p=s.seats[b];if(!p||p.type!=='bot'||lv==='easy')continue;if(lv==='normal'&&(when!=='hand'||Math.random()<.5))continue;
+    for(let o=0;o<4;o++)if(o%2!==b%2&&renegeEvidence(s,o))return callRenege(s,b)}
+  return null}
+function winnerTeam(s){return s.score[0]>s.score[1]?0:s.score[1]>s.score[0]?1:-1}
+function finishHand(s){const t=s.settings.target;if(s.score[0]>=t||s.score[1]>=t){s.phase='gameEnd';s.turn=-1;return s}return nextHand(s)}
+function nextHand(s){s.dealer=(s.dealer+1)%4;deal(s);log(s,nm(s,s.dealer)+' deals');return s}
+
+/* ---------- computer players ---------- */
+const LEVELS={easy:'Easy',normal:'Normal',hard:'Hard'};
+const BP={easy:{call:6.4,pd:.5,od:.4,rand:.35},normal:{call:5.8,pd:.7,od:.5,rand:0},hard:{call:5.3,pd:.8,od:.6,rand:0}};
+const TV={J:3,'9':2.3,A:1.5,T:1.2,K:.8,Q:.7};
+function strength(h,T){let s=0,tc=0;
+  for(const c of h){if(c[1]===T){tc++;s+=TV[c[0]]}else if(c[0]==='A')s+=1.1;else if(c[0]==='T')s+=h.includes('A'+c[1])?.8:.2}
+  if(!tc)return-99;s+=Math.max(0,tc-2)*.6;
+  const m=bestMelds(h,T);s+=m.reduce((x,y)=>x+y.pts,0)/30;if(h.includes('K'+T)&&h.includes('Q'+T))s+=.7;return s}
+function botBid(s,seat){const P=BP[s.settings.level]||BP.normal,h=s.hands[seat];
+  if(s.phase==='bid1'){const U=s.upcard[1];let v=strength(h,U);
+    if(seat!==s.dealer)v+=((seat+2)%4===s.dealer?P.pd:-P.od)*TV[s.upcard[0]];
+    if(P.rand)v+=(Math.random()-.5)*1.5;return v>=P.call?{t:'play'}:{t:'pass'}}
+  let best=null;for(const su of SUITS){if(su===s.turnedDown)continue;const v=strength(h,su)+(P.rand?(Math.random()-.5)*1.5:0);if(!best||v>best.v)best={v,su}}
+  return best&&best.v>=P.call?{t:'call',suit:best.su}:{t:'pass'}}
+function botAct(s,seat){if(s.phase==='bid1'||s.phase==='bid2')return botBid(s,seat);
+  const L=legal(s.hands[seat],s.trick,s.trump);if(L.length===1)return{t:'play',card:L[0]};
+  const lv=BP[s.settings.level]?s.settings.level:'normal';
+  if(BP[lv].rand&&Math.random()<BP[lv].rand)return{t:'play',card:L[Math.floor(Math.random()*L.length)]};
+  return{t:'play',card:botPlay(s,seat,L,lv==='hard')}}
+/* what this seat can know: its own hand, cards played, and that the dealer holds the turned card until it shows up */
+function botPlay(s,seat,L,hard){const T=s.trump,mine=seat%2,partner=(seat+2)%4,makers=s.maker%2===mine;
+  const known=new Set(s.hands[seat].concat(s.trick.map(p=>p.card),hard?s.played:[]));
+  const un=[];for(const su of SUITS)for(const r of RANKS){const c=r+su;if(!known.has(c))un.push(c)}
+  const V=hard?s.voids:[[],[],[],[]],CAP=hard?s.tcap:[999,999,999,999];
+  const could=(o,c)=>{if(!un.includes(c))return false;if(c===s.up0&&o!==s.dealer&&seat!==s.dealer)return false;
+    if((V[o]||[]).includes(c[1]))return false;if(c[1]===T&&power(c,T)>CAP[o])return false;return true};
+  const rem=[];for(let i=s.trick.length+1;i<4;i++)rem.push((seat+i-s.trick.length)%4);
+  const oppRem=rem.filter(x=>x%2!==mine);
+  /* could an opponent still to play beat this card if it ends up winning the trick? */
+  const beatable=(card,trickNow,who=oppRem)=>{const t2=trickNow.concat({seat,card}),led=t2[0].card[1];
+    let bp=power(card,T,led);for(const p of t2)bp=Math.max(bp,power(p.card,T,led));
+    return who.some(o=>{const hand=un.filter(u=>could(o,u));
+      if(hand.some(u=>u[1]===led)&&led!==T)return hand.some(u=>u[1]===led&&power(u,T,led)>bp);
+      return hand.some(u=>power(u,T,led)>bp)})};
+  const boss=c=>!un.some(u=>u[1]===c[1]&&power(u,T,c[1])>power(c,T,c[1]));
+  const keep=c=>(c[1]===T?40+power(c,T)-200:0)+pts(c,T)*2+(boss(c)?12:0);
+  const throwLow=()=>L.slice().sort((a,b)=>keep(a)-keep(b))[0];
+  const smear=()=>{const off=L.filter(c=>c[1]!==T);
+    if(off.length)return off.sort((a,b)=>(pts(b,T)+(b[0]==='T'?2:0)-(boss(b)&&b[0]==='A'?3:0))-(pts(a,T)+(a[0]==='T'?2:0)-(boss(a)&&a[0]==='A'?3:0)))[0];
+    return L.slice().sort((a,b)=>power(a,T)-power(b,T))[0]};
+  if(!s.trick.length){
+    const trumps=L.filter(c=>c[1]===T).sort((a,b)=>power(b,T)-power(a,T)),off=L.filter(c=>c[1]!==T);
+    const oppT=un.some(u=>u[1]===T&&[0,1,2,3].some(o=>o%2!==mine&&could(o,u)));
+    if(trumps.length&&oppT&&boss(trumps[0])&&(makers||trumps.length>=3))return trumps[0];
+    if(makers&&trumps.length>=3&&oppT)return trumps[0];
+    const safeLead=off.filter(c=>boss(c)&&!beatable(c,[],[0,1,2,3].filter(o=>o%2!==mine)));
+    if(safeLead.length)return safeLead.sort((a,b)=>pts(b,T)-pts(a,T))[0];
+    if(off.length){const cnt={};off.forEach(c=>cnt[c[1]]=(cnt[c[1]]||0)+1);
+      const bad=c=>off.some(x=>x[1]===c[1]&&x[0]==='T')&&!off.some(x=>x[1]===c[1]&&x[0]==='A')?6:0;
+      return off.slice().sort((a,b)=>(pts(a,T)*2+bad(a)-(cnt[a[1]]===1&&trumps.length?3:0))-(pts(b,T)*2+bad(b)-(cnt[b[1]]===1&&trumps.length?3:0)))[0]}
+    return trumps[trumps.length-1]}
+  const led=s.trick[0].card[1];let best=s.trick[0];for(const p of s.trick)if(power(p.card,T,led)>power(best.card,T,led))best=p;
+  const bp=power(best.card,T,led),tp=s.trick.reduce((x,p)=>x+pts(p.card,T),0);
+  const winners=L.filter(c=>power(c,T,led)>bp);
+  if(best.seat===partner){const sm=smear();if(!oppRem.length||!beatable(sm,s.trick))return sm;return throwLow()}
+  if(!winners.length)return throwLow();
+  const safe=winners.filter(c=>!oppRem.length||!beatable(c,s.trick));
+  if(safe.length){const off=safe.filter(c=>c[1]!==T);
+    if(off.length)return off.sort((a,b)=>(pts(b,T)-(boss(b)&&b[0]==='A'&&off.some(x=>x[0]==='T')?20:0))-(pts(a,T)-(boss(a)&&a[0]==='A'&&off.some(x=>x[0]==='T')?20:0)))[0];
+    return safe.sort((a,b)=>power(a,T)-power(b,T))[0]}
+  if(rem.includes(partner)&&tp<10)return throwLow();
+  if(tp>=10||led===T)return winners.sort((a,b)=>power(b,T,led)-power(a,T,led))[0];
+  return throwLow()}
+
+
+/* ---------- rendering ---------- */
+const cardHTML=(c,extra='')=>`<span class="card ${isRed(c)?'red':''} ${extra}"><b>${rk(c)}</b><i>${SYM[c[1]]}</i><span class="c2">${rk(c)}</span></span>`;
+const chip=c=>`<span class="cchip ${isRed(c)?'red':''}">${rk(c)}${SYM[c[1]]}</span>`;
+const sc=t=>teamName(t)==='Your team'?'scores':'score';
+const who=x=>x===mySeat()?'You':esc(nm(S,x));
+function seatHTML(seat,area){const p=S.seats[seat];if(!p)return'';const tags=[];
+  if(seat===S.dealer&&S.phase!=='drawDealer')tags.push('Dealer');if(seat===S.maker)tags.push('Played it');if(S.ann&&S.ann[seat]&&!S.meldRes)tags.push(S.ann[seat].replace(/ \(.*/,''));if(seat===S.bellBy)tags.push('Bell');
+  const n=(S.hands[seat]||[]).length,you=seat===mySeat();
+  return `<div class="seat seat-${area} ${S.turn===seat?'turn':''}" data-seat="${seat}" style="grid-area:${area}"><div class="nm">${you?'You':esc(p.name)}${p.type==='bot'?' <span class="bot">computer</span>':''}</div><div class="tg">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>${you?'':`<div class="backs">${'<i></i>'.repeat(n)}</div>`}</div>`}
+function resultHTML(){const R=S.result,m=mySeat(),W=winnerTeam(S);
+  const end=S.phase==='gameEnd'&&!replay?`<br><b class="big">${W<0?`It's a tie, ${S.score[0]} to ${S.score[1]}!`:`${esc(teamName(W))} ${teamName(W)==='Your team'?'wins':'win'} the game, ${S.score[W]} to ${S.score[1-W]}!`}</b>`:`<br><small>${replay?'Replay finished.':'Next hand coming up…'}${S.settings.renege&&!R.renege?' There\'s still time to call a renege.':''}</small>`;
+  if(R.renege)return `<div class="msg result"><b class="big">${teamName(R.team)} +${R.pts}</b>${who(R.offender)} reneged, and ${who(R.caller).toLowerCase()==='you'?'you':who(R.caller)} caught it. The hand ends, and the other team scores 162 plus their meld.${end}</div>`;
+  const mt=R.maker%2,me2=view()%2,o=1-me2,row=(l,a,b)=>`<tr><td>${l}</td><td>${a}</td><td>${b}</td></tr>`;
+  const cards=t=>R.taken[t]-(R.last===t?10:0);
+  const why=R.made?`${who(R.maker)} played it and made it, ${R.tot[mt]} to ${R.tot[1-mt]}.`:`${who(R.maker)} played it and went set, ${R.tot[mt]} to ${R.tot[1-mt]}. ${esc(teamName(mt))} ${sc(mt)} nothing this hand.`;
+  return `<div class="msg result"><b class="big">${R.made?'Made it':'Set!'}</b>${why}
+    <table><tr><th></th><th>${m>=0?'Us':esc(teamName(me2))}</th><th>${m>=0?'Them':esc(teamName(o))}</th></tr>${row('Cards',cards(me2),cards(o))}${row('Last trick',R.last===me2?10:0,R.last===o?10:0)}${row('Meld',R.meld[me2],R.meld[o])}${row('Bell',R.bell[me2],R.bell[o])}<tr class="tot"><td>Scored</td><td>+${R.add[me2]}</td><td>+${R.add[o]}</td></tr></table>${end}</div>`}
+function meldHTML(){if(!['play','trickEnd','handEnd'].includes(S.phase)||S.result&&S.result.renege)return'';const m=mySeat(),out=[];
+  if(!S.meldRes){const ann=[0,1,2,3].filter(i=>S.ann&&S.ann[i]).map(i=>`${who(i)}: ${esc(S.ann[i])}`);
+    if(ann.length)out.push('<div><b>Meld announced</b> · '+ann.join(' · ')+'</div>');
+    const mine=m>=0&&(S._melds||[])[m]||[];
+    if(mine.length&&!(S.ann&&S.ann[m]))out.push(`<div>Your meld: ${mine.map(x=>`${esc(x.name)} ${x.cards.map(chip).join('')} (${x.pts})`).join(', ')}. It's announced when you play your first card.</div>`);
+    if(!out.length&&S.tricksN===0)out.push('<div class="muted">Melds are announced as each player plays to the first trick.</div>')}
+  else{const R=S.meldRes;
+    if(R.win>=0)out.push(`<div><b>${esc(teamName(R.win))} ${sc(R.win)} ${R.pts[R.win]} in meld</b>${R.shown.map(sh=>' · '+who(sh.seat)+': '+sh.melds.map(x=>`${esc(x.name.replace(/ \(.*/,''))} ${x.cards.map(chip).join('')}`).join(', ')).join('')}</div>`);
+    else if(R.tie)out.push('<div><b>No meld scored.</b> The best melds were equal runs outside trump.</div>');
+    else out.push('<div class="muted">No one had meld this hand.</div>')}
+  if(S.bell&&(S.bell[0]||S.bell[1]))out.push(`<div><b>Bell:</b> ${who(S.bellBy)} played the King and Queen of trump (+20).</div>`);
+  return out.join('')}
+function renderGame(){const m=mySeat(),v=view(),me2=v%2;const oldRects={};document.querySelectorAll('#hand button.card').forEach(b=>oldRects[b.dataset.card]=b.getBoundingClientRect());
+  const rel=s=>(s-v+4)%4,areas=['b','l','t','r'],cell=[[3,2],[2,1],[1,2],[2,3]];
+  const tr=S.trump?`<span class="s" style="color:${isRed('x'+S.trump)?'var(--red)':'inherit'}">${SYM[S.trump]}</span>${NAME[S.trump]} are trump`:(S.phase==='drawDealer'?`<span class="s">J</span>Picking the first dealer`:`<span class="s">–</span>No trump yet`);
+  const tk=t=>S.taken&&S.phase!=='drawDealer'?`<small class="muted">${S.taken[t]||0} in tricks this hand</small>`:'';
+  $('#top').innerHTML=`<div class="sc"><span>${teamName(me2)}</span><b>${S.score[me2]}</b>${tk(me2)}</div><div class="trump">${tr}<br><small class="muted">${S.hand?'Hand '+S.hand:'Before the first hand'} · to ${S.settings.target}</small></div><div class="sc r"><span>${teamName(1-me2)}</span><b>${S.score[1-me2]}</b>${tk(1-me2)}</div>`;
+  let center='';
+  if(S.phase==='drawDealer'){const n=S.draws.length,dl=S.draws[n-1].seat;
+    center=S.draws.map((p,i)=>{const[r,c]=cell[rel(p.seat)];return `<div class="drawn" style="grid-area:${r}/${c};animation-delay:${(i*.45).toFixed(2)}s">${cardHTML(p.card,i===n-1?'win':'')}</div>`}).join('')+
+      `<div class="drawn" style="grid-area:2/2;text-align:center;font-size:14px;animation-delay:${(n*.45).toFixed(2)}s"><b>${dl===m?'You deal':esc(nm(S,dl))+' deals'} first</b></div>`}
+  else if(S.phase==='bid1')center=`<div class="upc" style="grid-area:2/2">${cardHTML(S.upcard)}</div><div class="upc" style="grid-area:3/1/4/4;font-size:14px;text-align:center">${S.dealer===m?'Your':esc(nm(S,S.dealer))+"'s"} turned card</div>`;
+  else if(S.phase==='bid2')center=`<div class="msg">Everyone passed on ${NAME[S.turnedDown]}. Players can now name any other suit, or pass.</div>`;
+  else if(S.phase==='play'||S.phase==='trickEnd')center=S.trick.map(p=>{const[r,c]=cell[rel(p.seat)];return `<div data-tc="${p.seat}" style="grid-area:${r}/${c}">${cardHTML(p.card,S.phase==='trickEnd'&&p.seat===S.winner?'win':'')}</div>`}).join('')+(S.phase==='trickEnd'?`<div style="grid-area:2/2;font-size:14px;text-align:center">${S.winner===m?'You take':esc(nm(S,S.winner))+' takes'} it${S.tricksN===5?' (+10 last trick)':''}</div>`:'');
+  else if(S.result)center=resultHTML();
+  $('#felt').classList.toggle('res',!!S.result&&S.phase!=='play');$('#felt').innerHTML=[1,2,3].map(r=>seatHTML((v+r)%4,areas[r])).join('')+`<div class="center">${center}</div>`+seatHTML(v,'b');
+  $('#meld').innerHTML=meldHTML();
+  const myTurn=m>=0&&S.turn===m,locked=lockSeq===S.seq&&Date.now()-lockAt<6000,dis=locked?'disabled':'';let A='';const h=m>=0?S.hands[m]||[]:[];
+  if(m<0)A=S.seats.some(p=>p&&p.type==='bot')?`<p>You're watching this game.</p><button data-a="takeSeat">Take a computer's seat</button>`:`<p>You're watching. The table is full.</p>`;
+  else if(myTurn&&S.phase==='bid1'){const U=S.upcard[1],has=h.some(c=>c[1]===U),dl=m===S.dealer,pd=(m+2)%4===S.dealer;
+    A=`<p>Play ${NAME[U]} as trump?${dl?' The turned card is yours.':pd?' Your partner, the dealer, has the turned card.':' The dealer has the turned card.'}${has?'':` You don't hold any ${NAME[U]}, so you have to pass.`}</p><button data-a="play" ${has?dis:'disabled'}>Play it</button><button data-a="pass" class="ghost" ${dis}>Pass</button>`}
+  else if(myTurn&&S.phase==='bid2'){const ok=SUITS.filter(x=>x!==S.turnedDown);
+    A=`<p>Name a trump suit or pass. You need at least one card of the suit you name.${m===S.dealer?' If you pass, the cards are thrown in.':''}</p>${ok.map(x=>{const has=h.some(c=>c[1]===x);return `<button class="ghost suitb ${isRed('x'+x)?'red':''}" data-call="${x}" aria-label="${NAME[x]}" ${has?dis:'disabled'}>${SYM[x]}</button>`}).join('')}<button data-a="pass" class="ghost" ${dis}>Pass</button>`}
+  else if(myTurn&&S.phase==='play')A=S.settings.renege?`<p>Your turn. Follow suit, trump and overtrump when the rules say you must.</p>`:`<p>Your turn. Tap a highlighted card to play it.</p>`;
+  else if(S.phase==='gameEnd')A=isHost()?'<button data-a="again">Play again</button><button class="ghost" data-a="leave">Leave table</button>':'<p>Waiting for the host to start a new game.</p><button class="ghost" data-a="leave">Leave table</button>';
+  else if(S.phase==='handEnd'&&isHost())A='<button data-a="next">Next hand</button>';
+  else if(S.phase==='handEnd')A='<p class="wait">Next hand coming up…</p>';
+  else if(S.turn>=0)A=`<p class="wait">Waiting for ${esc(nm(S,S.turn))}…</p>`;
+  else if(S.phase==='trickEnd')A=`<p class="wait">${S.winner===m?'You take':esc(nm(S,S.winner))+' takes'} the trick</p>`;
+  else if(S.phase==='drawDealer')A='<p class="wait">Dealing cards face up to pick the first dealer…</p>';
+  if(S.settings.renege&&m>=0&&['play','trickEnd','handEnd'].includes(S.phase)&&!(S.result&&S.result.renege)&&!(S.falseCalls||[]).includes(m))A+=`<button class="ghost" data-a="renege" ${dis}>Call renege</button>`;
+  if(replay&&['handEnd','gameEnd'].includes(S.phase))A=replayDoneHTML();
+  if(locked)A+='<p class="muted">Sending…</p>';
+  const ev=(S.log||[]).slice(-1)[0];
+  $('#act').className='status'+(myTurn&&!locked?' you':'');
+  $('#act').innerHTML=(ev?`<p class="ev">${esc(ev)}</p>`:'')+`<div class="main">${A}</div>`;
+  if(m>=0){const T=S.trump,ok=new Set(myTurn&&!locked&&S.phase==='play'?(S.settings.renege?h:legal(h,S.trick,T)):[]);
+    const order=c=>{const gi=T&&c[1]===T?-1:SUITS.indexOf(c[1]);return gi*1000-power(c,T,c[1])};
+    $('#hand').innerHTML=h.slice().sort((a,b)=>order(a)-order(b)).map(c=>`<button class="card ${isRed(c)?'red':''} ${ok.has(c)?'ok':''}" data-card="${c}" ${ok.has(c)?'':'disabled'} aria-label="${RNAME[c[0]]} of ${NAME[c[1]]}"><b>${rk(c)}</b><i>${SYM[c[1]]}</i><span class="c2">${rk(c)}</span></button>`).join('')}
+  else $('#hand').innerHTML='';
+  afterRender(m,oldRects,myTurn);
+  renderCoach(m,myTurn);renderTools();
+  renderTableInfo()}
+
+
+/* ---------- coaching for Clabber ---------- */
+const LEGEND='<span class="lk"><i class="mine"></i>in your hand <i class="gone"></i>already played</span>';
+function bidRating(m,T){const h=S.hands[m],P=BP.hard;let v=strength(h,T);
+  if(S.phase==='bid1'&&m!==S.dealer)v+=((m+2)%4===S.dealer?P.pd:-P.od)*TV[S.upcard[0]];return v}
+const G={
+  trickNo:s=>(s.tricksN||0)+1,
+  cardName:c=>`${rk(c)}${SYM[c[1]]}`,
+  snapKey(s){if(s.phase==='bid1'&&!s.passes)return{start:true,label:'the start (bidding)'};
+    if(s.phase==='play'&&!s.trick.length){const n=G.trickNo(s);return{label:'trick '+n+(n===1?' (first lead)':'')}}return null},
+  outcome(s){const R=s.result,m=mySeat(),t=m>=0?m%2:0;if(!R)return'';if(R.renege)return `${teamName(R.team)} +${R.pts} after a renege`;
+    return `${R.made?'made it':'set'}, ${teamName(t).toLowerCase()} +${R.add[t]} and ${teamName(1-t).toLowerCase()} +${R.add[1-t]}`},
+  ladder(m){const T=S.trump||(S.phase==='bid1'&&S.upcard?S.upcard[1]:null);
+    if(!T)return '<span class="lt">The trump ladder appears once a suit is named.</span>';
+    const L=['J','9','A','T','K','Q'].map(r=>r+T),gone=new Set(S.played||[]),mine=new Set(S.hands[m]||[]);
+    return `<span class="lt">${S.trump?'Trump, highest to lowest':'If '+NAME[T]+' become trump'}</span>`+L.map(c=>`<span class="chip ${isRed(c)?'red':''} ${gone.has(c)?'gone':''} ${mine.has(c)?'mine':''}">${rk(c)}${SYM[c[1]]}<small>${TPTS[c[0]]} pts</small></span>`).join('')+LEGEND},
+  bidAdvice(m){const a=coachPick(m),h=S.hands[m];if(!a)return'';
+    const meldNote=T=>{const ms=bestMelds(h,T);return ms.length?` That counts your meld: ${ms.map(x=>x.name.replace(/ \(.*/,'').toLowerCase()+' ('+x.pts+')').join(', ')}.`:''};
+    if(S.phase==='bid1'){const U=S.upcard[1];
+      if(!h.some(c=>c[1]===U))return `<b>Coach:</b> pass. You don't hold any ${NAME[U]}, so you can't play it.`;
+      const v=bidRating(m,U),base=`With ${NAME[U]} as trump, your hand rates about <b>${v.toFixed(1)}</b>. About 5.3 or more is usually worth playing.`+meldNote(U);
+      return a.t==='play'?`<b>Coach:</b> play it. ${base}`:`<b>Coach:</b> pass. ${base}`}
+    if(S.phase==='bid2'){let best=null;for(const su of SUITS){if(su===S.turnedDown||!h.some(c=>c[1]===su))continue;const v=strength(h,su);if(!best||v>best.v)best={v,su}}
+      if(a.t==='call')return `<b>Coach:</b> play ${NAME[a.suit]}. It rates about <b>${strength(h,a.suit).toFixed(1)}</b> as trump.`+meldNote(a.suit);
+      return `<b>Coach:</b> pass.${best?` Your best suit, ${NAME[best.su]}, only rates about <b>${best.v.toFixed(1)}</b>. Going set means your team scores nothing for the hand.`:''}`}
+    return''},
+  reason(s,m,card){const T=s.trump,part=(m+2)%4;
+    if(!s.trick.length){if(card[1]===T)return 'Leading your top trump pulls trump out of the other team\'s hands.';
+      if(card[0]==='A')return 'An Ace is 11 points and the highest card in its suit, so lead it while it can win.';
+      return 'Lead a low card and save your point cards for tricks your team will win.'}
+    const led=s.trick[0].card[1];let best=s.trick[0];for(const p of s.trick)if(power(p.card,T,led)>power(best.card,T,led))best=p;
+    const wins=power(card,T,led)>power(best.card,T,led),has=s.hands[m].some(c=>c[1]===led);
+    if(best.seat===part&&!wins)return pts(card,T)>=10?'Your partner is winning this trick, so add points to it (a smear).':'Your partner is winning this trick, so throw a low card.';
+    if(led===T&&wins)return 'When trump is led, you have to beat the highest trump played if you can.';
+    if(!has&&card[1]===T)return wins?`You're out of ${NAME[led]}, so you have to trump, and this trump takes the trick.`:`You're out of ${NAME[led]}, so you have to trump even though you can't win.`;
+    if(wins)return 'This card should win the trick and the points in it.';
+    return 'You can\'t win this trick, so keep your point cards and throw a low one.'},
+  mistake(adv,card,m){return''},
+  isLegal:(s,m,card)=>legal(s.hands[m],s.trick,s.trump).includes(card),
+  renegeText(s,m,card){const T=s.trump,led=s.trick[0].card[1],h=s.hands[m];
+    if(h.some(c=>c[1]===led))return led===T?'Trump was led, so you have to follow with trump and beat the highest trump played if you can.':`${NAME[led]} were led and you still have one, so you have to follow suit.`;
+    if(h.some(c=>c[1]===T))return `You're out of ${NAME[led]}, so you have to trump, and beat any trump already played if you can.`;
+    return `Playing ${G.cardName(card)} here would be a renege.`},
+  tips:['The Jack of trump is the top card (20 points), then the 9 of trump (14). Off-trump, the 10 ranks right under the Ace.',
+    'Every hand has 162 points in the cards, counting the 10 for the last trick. The team that played it has to beat the other team or go set.',
+    'If you can\'t follow suit, you have to trump, and you have to beat a trump already played if you can.',
+    'When your partner is sure to win a trick, add a 10 or an Ace to it (a smear).',
+    'Meld is shown as each player plays to the first trick. Only the team with the single best meld scores it.',
+    'Bell, the King and Queen of trump in one hand, is worth 20 and always counts.',
+    'Don\'t lead a lone 10. The Ace of that suit will usually catch it.',
+    'Count the trumps: once the Jack and 9 are gone, your Ace of trump may be the boss.']};
+
+startTable();
+</script>
+</body>
+</html>

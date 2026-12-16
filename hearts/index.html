@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearts · Suits and Tricks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<link rel="stylesheet" href="/shared/table.css?v=20261215d">
+<style>
+
+/* spades */
+.card b{display:flex;flex-direction:column;align-items:center;width:max-content}
+.card b small{font-size:.78em;line-height:1;margin-top:1px}
+.card.joker i{font-size:calc(var(--w)*.2);font-weight:800;text-transform:uppercase;letter-spacing:.02em}
+.hand{flex-wrap:nowrap;gap:0;padding:16px 4px 10px}
+.hand button.card{--w:clamp(46px,11.6vw,70px);flex:none}
+.hand button.card+button.card{margin-left:var(--ov,4px)}
+.hand button.card.back{background:repeating-linear-gradient(45deg,#7a2430 0 4px,#8d2e3b 4px 8px);border:3px solid var(--card)}
+.backs i{width:12px;height:17px;margin-left:-7px}
+.tg span.bid{background:#f3f6ef;color:#13231a}.tg span.nil{background:#bfe0ff;color:#0b2b4a}
+.bids{display:grid;grid-template-columns:repeat(7,minmax(0,46px));gap:6px;justify-content:center;width:100%}
+.bids button{min-height:42px;padding:0}
+details.hr{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px}details.hr summary{min-height:40px}details.hr>label{margin-top:6px}
+.result p{margin:0 0 8px}.result .gw{margin:10px 0 0;font-family:Alegreya,serif;font-size:22px;font-weight:800}
+.rsw{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left;margin-bottom:6px}
+.rs b{font-size:19px;margin-bottom:4px}.rs span{display:flex;justify-content:space-between;gap:8px;font-size:13px;line-height:1.35}.rs em{font-style:normal;font-weight:700;white-space:nowrap}
+.center .msg{max-width:none}
+@media(min-width:700px){.bids{grid-template-columns:repeat(13,minmax(0,42px));gap:5px;width:auto}.bids button{min-height:40px}}
+@media(max-width:600px){#felt.res .seat[style*='grid-area:l'],#felt.res .seat[style*='grid-area:r']{display:none}#felt.res .center{grid-area:2/1/3/4}.rsw{grid-template-columns:1fr}.bids{grid-template-columns:repeat(7,minmax(0,40px));gap:5px}.bids button{min-height:40px}}
+/* hearts */
+.top4{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px}
+.sc4{display:flex;flex-direction:column;align-items:center;text-align:center;padding:4px 2px;border-radius:10px}
+.sc4 span{font-weight:700;overflow-wrap:anywhere;line-height:1.2}.sc4 b{font-family:Alegreya,serif;font-size:30px;line-height:1.05}
+.sc4.lead{background:light-dark(#fff6df,#2a2410)}.sc4.lead span::after{content:" · leading";font-weight:500;color:var(--mut);font-size:13px}
+.top4 .info{grid-column:1/-1;text-align:center;font-size:15px}
+.tg span.pts{background:#ffd7d9;color:#6b0d12}.tg span.zero{background:rgba(255,255,255,.18);color:#f3f6ef;font-weight:500}.tg span.moon{background:var(--brass);color:#2a1d05}
+.hand button.card.sel{transform:translateY(-16px);box-shadow:0 0 0 3px #c2252d,0 10px 18px rgba(0,0,0,.3)}
+.hand button.card.got{box-shadow:0 0 0 3px var(--brass),0 8px 16px rgba(0,0,0,.3)}
+.hand button.card.out{opacity:.45;transform:translateY(-6px)}
+.rt{border-collapse:collapse;margin:4px auto 8px;font-size:15px;min-width:min(260px,100%)}.rt th,.rt td{padding:3px 10px;text-align:right}.rt th:first-child,.rt td:first-child{text-align:left}
+.rt th{font-size:12px;font-weight:500;opacity:.8}.rt tr.lo td{font-weight:800;color:var(--brass)}
+@media(max-width:600px){.sc4 b{font-size:24px}.sc4 span{font-size:13px}.sc4.lead span::after{content:""}.top4 .info{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p id="conn" class="conn" hidden></p>
+
+<section id="home">
+  <div class="hero">
+    <div>
+      <p style="margin:0 0 6px"><a href="/" style="color:inherit;font-weight:700">&larr; Suits and Tricks</a></p>
+      <h1>Hearts Table</h1>
+      <p>Deal a game of Hearts on any phone, tablet or computer. Set up a table, send the code to your friends, and computer players will take any empty seats. Everyone plays for themselves: dodge the hearts, duck the Queen of Spades, and finish with the lowest score.</p>
+      <p id="net" class="muted">Loading…</p>
+    </div>
+    <div class="fan" aria-hidden="true" id="fan"></div>
+  </div>
+  <div class="cards">
+    <div class="panel">
+      <h2>Start a table</h2>
+      <p class="muted">You'll be the host. The game runs on your device, so keep this page open while you play. If you reload, the table comes back with the same code.</p>
+      <div class="row" style="flex-direction:column;align-items:stretch">
+        <label>Your name<input id="nameA" maxlength="16" autocomplete="nickname" placeholder="e.g. Dad"></label>
+        <label>Play to<select id="target"><option value="100" selected>100 points</option><option value="50">50 points (quick game)</option><option value="150">150 points (longer game)</option></select></label>
+        <label>Computer players<select id="level"><option value="easy">Easy: plays loosely and makes mistakes</option><option value="normal" selected>Normal: solid basic play</option><option value="hard">Hard: remembers every card played</option></select></label>
+        <details class="hr"><summary>House rules (standard unless you change them)</summary>
+          <label>Passing<select id="passing"><option value="std" selected>Left, right, across, then a hand with no passing</option><option value="nohold">Left, right, across (always pass)</option><option value="none">No passing</option></select></label>
+          <label>Shooting the moon<select id="moon"><option value="add" selected>Everyone else gets 26 points</option><option value="subtract">The shooter takes 26 off their own score</option></select></label>
+          <label class="chk"><input type="checkbox" id="queenBreaks" checked> Playing the Queen of Spades also breaks hearts</label>
+          <label class="chk"><input type="checkbox" id="firstPoints"> Allow points (hearts or the Queen) on the first trick</label>
+          <label class="chk"><input type="checkbox" id="jackDiamonds"> Jack of Diamonds: whoever takes it subtracts 10 points</label>
+          <label class="chk"><input type="checkbox" id="renege" checked> Allow reneging: no hints about which cards you can play, and a player caught reneging takes 26 points</label>
+          <label class="chk"><input type="checkbox" id="training"> Training mode: a coach panel for every player with tips, hints, the point cards and a warning before a renege</label>
+        </details>
+        <button id="create" disabled>Create online table</button>
+        <button id="solo" class="ghost">Practice solo vs. 3 computers</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Join a table</h2>
+      <p class="muted">Type the 4-letter code the host gives you, or open the host's invite link.</p>
+      <div class="row" style="flex-direction:column;align-items:stretch">
+        <label>Your name<input id="nameB" maxlength="16" autocomplete="nickname" placeholder="e.g. Grandma"></label>
+        <label>Table code<input id="codeIn" maxlength="4" autocapitalize="characters" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:.2em"></label>
+        <button id="join" disabled>Join table</button>
+      </div>
+    </div>
+  </div>
+  <details class="panel" style="margin-top:16px">
+    <summary>How the rules work at this table</summary>
+    <p>Hearts uses the full 52-card deck, and each of the four players gets 13 cards. There are no partners and no trump. Before each hand, everyone passes 3 cards: to the left, then the right, then across, then a hand with no passing, and around again.</p>
+    <p>Whoever holds the 2 of clubs leads it to start. You have to follow suit if you can, and the highest card of the suit led wins the trick. Hearts can't be led until one has been played (or the Queen of Spades, at this table), unless you have nothing but hearts. Nobody can play a heart or the Queen on the very first trick unless they have no choice.</p>
+    <p>Each heart you take is 1 point and the Queen of Spades is 13. Take all 13 hearts and the Queen, and you "shoot the moon": everyone else gets 26 points instead. When someone reaches 100, the player with the lowest score wins.</p>
+    <p><b>Playing on separate devices:</b> the host's browser runs the game. Other players connect to it through a free public message relay. Nobody needs an account, and each device only receives its own cards.</p>
+  </details>
+</section>
+
+<section id="lobby" hidden>
+  <div class="row" style="justify-content:space-between;align-items:center">
+    <div><p class="muted" style="margin:0">Table code</p><div class="code" id="lcode"></div></div>
+    <button class="ghost" data-a="leave">Leave</button>
+  </div>
+  <p id="lsettings" class="muted"></p>
+  <div class="felt" style="display:block;min-height:0">
+    <div class="lseats" id="lseats"></div>
+  </div>
+  <div class="act" id="lact"></div>
+</section>
+
+<section id="game" hidden>
+  <div class="top" id="top"></div>
+  <div class="fw"><div class="felt" id="felt"></div><button id="snd" class="ghost sm" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="waves"/></svg><span>Sound on</span></button></div>
+  <div class="status" id="act" role="status" aria-live="polite"></div>
+  <div class="coach" id="coach" hidden></div>
+  <div class="hand" id="hand"></div>
+  <div class="tools" id="tools" hidden></div>
+  <details id="menu"><summary>Table and players</summary><div class="tbl" id="tbl"></div></details>
+</section>
+
+</div>
+<div id="toast" role="status"></div>
+<div id="fly" aria-hidden="true"></div>
+
+<script>
+/* Hearts table settings and hooks used by the shared table code (/shared/table.js) */
+const GAME={id:'hearts',storeKey:'hearts-table',topic:'hearts-table-v1/',clientPrefix:'he_',fan:['TH','JH','AH','QS','KH'],teams:false,
+  settings(){return{target:+$('#target').value||100,passing:['std','nohold','none'].includes($('#passing').value)?$('#passing').value:'std',moon:$('#moon').value==='subtract'?'subtract':'add',queenBreaks:$('#queenBreaks').checked,firstPoints:$('#firstPoints').checked,jackDiamonds:$('#jackDiamonds').checked,renege:$('#renege').checked,training:$('#training').checked,level:BP[$('#level').value]?$('#level').value:'normal'}},
+  newState(b){return Object.assign(b,{score:[0,0,0,0],hands:[[],[],[],[]],dealer:0,turn:-1})},
+  startGame(s){s.score=[0,0,0,0];delete s.gameWinner;s.dealer=Math.floor(Math.random()*4);deal(s);log(s,`Hand 1: ${s.dir?'pass 3 cards '+PASS_NAMES[s.dir]:'no passing this hand'}`);return s},
+  drawMs:()=>0,afterDraw:s=>s,
+  redact(c,seat){if(c.passes)c.passes=c.passes.map((x,i)=>i===seat?x:(x?true:null));if(c.received)c.received=c.received.map((x,i)=>i===seat?x:[])},
+  anySeqActs:['pass'],
+  hostTick(s,later){if(s.phase!=='pass')return false;const b=[0,1,2,3].find(i=>!s.passes[i]&&s.seats[i]&&s.seats[i].type==='bot');
+    if(b!==undefined)later((s.fresh?DEAL_MS:0)+500+Math.random()*500,()=>{const ns=apply(S,b,botAct(S,b));if(ns)commit(ns)});return true},
+  botPhases:['play'],turnPhases:['pass','play'],bidPhases:['pass'],
+  freshDeal:s=>!!s.fresh,
+  deal:{step:45,count:52,soundEvery:4,packets(order){const pk=[];for(let r=0;r<13;r++)order.forEach(s=>pk.push({s,n:1}));return pk}},
+  trickMs:2000,resultMs:4500,renegeResultMs:6000,
+  iWonHand:(s,m)=>s.result.add[m]<=Math.min(...s.result.add),
+  lobbyRules:st=>`House rules: ${rulesText(st)}.`,
+  tableRules:st=>'House rules: '+rulesText(st),
+  cardAct(card){if(S.phase!=='pass')return{t:'play',card};const m=mySeat();if(m<0||S.passes[m])return null;
+    if(passSel.has(card))passSel.delete(card);else if(passSel.size<3)passSel.add(card);else{toast('You can pass 3 cards. Tap a chosen card to put it back.');return null}
+    render();return null},
+  onClick(b,d){if(d.a==='passGo'){if(passSel.size===3){const cs=[...passSel];passSel=new Set();sendAct({t:'pass',cards:cs})}return true}return false}};
+</script>
+<script src="/shared/table.js?v=20261215d"></script>
+<script>
+/* ---------- cards & rules ---------- */
+const SUITS=['C','D','S','H'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};
+const RANKS=['2','3','4','5','6','7','8','9','T','J','Q','K','A'];
+const BOTS=['Ruby','Hank','June','Otis'];
+const suitOf=c=>c[1];
+const isRed=c=>c[1]==='H'||c[1]==='D';
+const rk=c=>c[0]==='T'?'10':c[0];
+const rankIdx=c=>RANKS.indexOf(c[0]);
+const cardName=c=>rk(c)+SYM[c[1]];
+const PASS_NAMES={1:'left',3:'right',2:'across',0:'hold'};
+function power(c,led){return suitOf(c)===led?100+rankIdx(c):rankIdx(c)}
+function cardPts(c,st){return c[1]==='H'?1:c==='QS'?13:(c==='JD'&&st.jackDiamonds?-10:0)}
+const isPointCard=c=>c[1]==='H'||c==='QS';
+function passDir(s){const cyc=s.settings.passing==='none'?[0]:s.settings.passing==='nohold'?[1,3,2]:[1,3,2,0];return cyc[(s.hand-1)%cyc.length]}
+const firstTrick=s=>!(s.tricksLog||[]).length;
+function legal(h,s){
+  if(!s.trick.length){
+    if(firstTrick(s)&&h.includes('2C'))return['2C'];
+    if(!s.broken){const nh=h.filter(c=>c[1]!=='H');if(nh.length)return nh}
+    return h.slice()}
+  const led=suitOf(s.trick[0].card),f=h.filter(c=>suitOf(c)===led);if(f.length)return f;
+  if(firstTrick(s)&&!s.settings.firstPoints){const safe=h.filter(c=>!isPointCard(c));if(safe.length)return safe}
+  return h.slice()}
+function trickWinner(trick){const led=suitOf(trick[0].card);let b=trick[0];for(const p of trick)if(power(p.card,led)>power(b.card,led))b=p;return b.seat}
+function deck(){const d=[];for(const su of SUITS)for(const r of RANKS)d.push(r+su);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d}
+const log=(s,m)=>{s.log=(s.log||[]).concat(m).slice(-4)};
+const nm=(s,i)=>s.seats[i]?s.seats[i].name:'Seat '+(i+1);
+function startPlay(s){s.phase='play';s.trick=[];s.turn=Math.max(0,s.hands.findIndex(h=>h.includes('2C')))}
+function deal(s){const d=deck();s.hands=[0,1,2,3].map(i=>d.slice(i*13,i*13+13));s.hand=(s.hand||0)+1;
+  s.handStart={score:s.score.slice()};
+  Object.assign(s,{taken:[0,0,0,0],pts:[0,0,0,0],trick:[],broken:false,leadBroken:false,winner:-1,result:null,lastTrick:null,played:[],voids:[[],[],[],[]],reneges:[],tricksLog:[],falseCalls:[],
+    passes:[null,null,null,null],received:[[],[],[],[]],fresh:true});
+  s.dir=passDir(s);if(s.dir){s.phase='pass';s.turn=-1}else startPlay(s)}
+function apply(s0,seat,a){
+  if(!s0||seat<0||!a)return null;const s=clone(s0),n=nm(s,seat);
+  if(a.t==='renege')return callRenege(s0,seat);
+  if(a.t==='pass'){if(s.phase!=='pass'||s.passes[seat])return null;const cs=Array.isArray(a.cards)?a.cards:[];
+    if(cs.length!==3||new Set(cs).size!==3||!cs.every(c=>s.hands[seat].includes(c)))return null;
+    s.passes[seat]=cs.slice();s.fresh=false;log(s,n+' passed 3 cards');
+    if(s.passes.every(Boolean)){for(let p=0;p<4;p++){const to=(p+s.dir)%4;s.hands[p]=s.hands[p].filter(c=>!s.passes[p].includes(c))}
+      for(let p=0;p<4;p++){const to=(p+s.dir)%4;s.hands[to]=s.hands[to].concat(s.passes[p]);s.received[to]=s.passes[p].slice()}
+      log(s,'Cards passed '+PASS_NAMES[s.dir]);startPlay(s)}
+    return s}
+  if(s.turn!==seat)return null;
+  if(s.phase==='play'&&a.t==='play'){const h=s.hands[seat];if(!h.includes(a.card))return null;
+    if(!legal(h,s).includes(a.card)){if(!(s.settings.renege&&s.seats[seat].type==='human'))return null;s.reneges=(s.reneges||[]).concat(seat)}
+    if(s.trick.length){const ld=suitOf(s.trick[0].card);if(suitOf(a.card)!==ld&&!s.voids[seat].includes(ld))s.voids[seat].push(ld)}
+    else s.leadBroken=s.broken;
+    s.fresh=false;h.splice(h.indexOf(a.card),1);s.played.push(a.card);s.trick.push({seat,card:a.card});
+    if(!s.broken&&(a.card[1]==='H'||(a.card==='QS'&&s.settings.queenBreaks))){s.broken=true;log(s,'Hearts are broken')}
+    if(s.trick.length>=4){s.winner=trickWinner(s.trick);s.phase='trickEnd';s.turn=-1}else s.turn=(seat+1)%4;return s}
+  return null}
+function scoreHand(s,reneger){s.score=s.handStart.score.slice();let add=[0,0,0,0],moon=-1;
+  if(reneger!==undefined){add[reneger]=26}
+  else{for(let p=0;p<4;p++){const raw=s.tricksLog.filter(t=>t.winner===p).flatMap(t=>t.cards.map(x=>x.card)).filter(isPointCard).length;
+      if(raw===14)moon=p}/* 13 hearts + the Queen of Spades */
+    if(moon>=0){for(let p=0;p<4;p++){const hq=s.tricksLog.filter(t=>t.winner===p).flatMap(t=>t.cards.map(x=>x.card)).reduce((x,c)=>x+(c[1]==='H'?1:c==='QS'?13:0),0),jd=s.pts[p]-hq;
+        add[p]=(p===moon?(s.settings.moon==='subtract'?-26:0):(s.settings.moon==='subtract'?0:26))+jd}}
+    else add=s.pts.slice()}
+  for(let p=0;p<4;p++)s.score[p]+=add[p];
+  s.result={add,moon,renege:reneger!==undefined};s.phase='handEnd';s.turn=-1}
+function advanceTrick(s){const w=s.winner,pts=s.trick.reduce((a,p)=>a+cardPts(p.card,s.settings),0);s.taken[w]++;s.pts[w]+=pts;s.lastTrick={cards:s.trick,winner:w};
+  s.tricksLog=(s.tricksLog||[]).concat({cards:s.trick,winner:w,lb:s.leadBroken});s.trick=[];s.winner=-1;
+  if(s.tricksLog.length>=13)scoreHand(s);else{s.phase='play';s.turn=w}return s}
+function callRenege(s0,seat){if(!s0.settings.renege||!['play','trickEnd','handEnd'].includes(s0.phase)||(s0.result&&s0.result.renege))return null;
+  const s=clone(s0),n=nm(s,seat),off=(s.reneges||[]).filter(x=>x!==seat);
+  if(!off.length){if((s.falseCalls||[]).includes(seat))return null;s.falseCalls=(s.falseCalls||[]).concat(seat);log(s,n+' called a renege, but no one else reneged');return s}
+  const o=off[0];s.trick=[];s.winner=-1;scoreHand(s,o);s.result.offender=o;s.result.caller=seat;s.reneges=[];
+  log(s,n+' caught '+nm(s,o)+' reneging');return s}
+/* public evidence of a renege: someone showed out of a suit and later played it, or led a heart before hearts were broken and later played another suit */
+function renegeEvidence(s,o){const shown=new Set();let ledEarly=false;
+  for(const t of(s.tricksLog||[]).concat(s.trick&&s.trick.length?[{cards:s.trick,lb:s.leadBroken}]:[])){const led=suitOf(t.cards[0].card);
+    for(const p of t.cards){if(p.seat!==o)continue;const su=suitOf(p.card);
+      if(shown.has(su)||(ledEarly&&su!=='H'))return true;
+      if(su!==led)shown.add(led);
+      if(p===t.cards[0]&&su==='H'&&!t.lb)ledEarly=true}}
+  return false}
+function botRenege(s,when){if(!s.settings.renege||!(s.reneges||[]).length)return null;const lv=s.settings.level;
+  for(let b=0;b<4;b++){const p=s.seats[b];if(!p||p.type!=='bot'||lv==='easy')continue;if(lv==='normal'&&(when!=='hand'||Math.random()<.5))continue;
+    for(let o=0;o<4;o++)if(o!==b&&renegeEvidence(s,o))return callRenege(s,b)}
+  return null}
+function gameWinner(s){if(Math.max(...s.score)<s.settings.target)return-1;const lo=Math.min(...s.score),w=s.score.filter(x=>x===lo);return w.length===1?s.score.indexOf(lo):-1}
+function finishHand(s){const w=gameWinner(s);if(w>=0){s.phase='gameEnd';s.gameWinner=w;s.turn=-1;return s}return nextHand(s)}
+function nextHand(s){s.dealer=(s.dealer+1)%4;deal(s);log(s,`Hand ${s.hand}: ${s.dir?'pass 3 cards '+PASS_NAMES[s.dir]:'no passing this hand'}`);return s}
+
+/* ---------- computer players ---------- */
+const LEVELS={easy:'Easy',normal:'Normal',hard:'Hard'};
+const BP={easy:{rand:.3},normal:{rand:0},hard:{rand:0}};
+function bySuit(h){const b={S:[],H:[],C:[],D:[]};h.forEach(c=>b[c[1]].push(c));return b}
+function passPick(h){const b=bySuit(h),hasQ=h.includes('QS'),lowS=b.S.filter(c=>rankIdx(c)<10).length;
+  const danger=c=>{const r=rankIdx(c),su=c[1];
+    if(c==='QS')return lowS>=3?6:40;
+    if(su==='S')return r>=11?(hasQ?(lowS>=3?3:12):(lowS>=3?5:24)):0;
+    if(su==='H')return r*1.6+(r>=9?6:0);
+    const len=b[su].length;return r*.9+(len<=2&&!(c==='2C')?8:len===3?3:0)};
+  return h.slice().sort((x,y)=>danger(y)-danger(x)).slice(0,3)}
+function botAct(s,seat){const lv=BP[s.settings.level]?s.settings.level:'normal',h=s.hands[seat];
+  if(s.phase==='pass'){if(BP[lv].rand&&Math.random()<.5){const r=h.slice().sort(()=>Math.random()-.5);return{t:'pass',cards:r.slice(0,3)}}return{t:'pass',cards:passPick(h)}}
+  const L=legal(h,s);if(L.length===1)return{t:'play',card:L[0]};
+  if(BP[lv].rand&&Math.random()<BP[lv].rand)return{t:'play',card:L[Math.floor(Math.random()*L.length)]};
+  return{t:'play',card:botPlay(s,seat,L,lv==='hard')}}
+function unseenCards(s,seat){const k=new Set(s.played.concat(s.hands[seat],s.trick.map(p=>p.card)));return deck().filter(c=>!k.has(c))}
+/* point cards (hearts and the Queen of Spades) each player has taken so far this hand */
+function pointCardsTaken(s){const r=[0,0,0,0];for(const t of s.tricksLog||[])for(const x of t.cards)if(isPointCard(x.card))r[t.winner]+=x.card==='QS'?13:1;return r}
+/* someone else has every point so far and enough of them to be heading for the moon */
+function moonThreat(s,seat,smart){const tk=pointCardsTaken(s),who=[0,1,2,3].filter(p=>tk[p]>0);
+  if(who.length!==1||who[0]===seat)return-1;const p=who[0];return tk[p]>=(smart?7:11)||(tk[p]>=13&&(s.tricksLog||[]).length>=6)?p:-1}
+function botPlay(s,seat,L,smart){
+  const h=s.hands[seat],b=bySuit(h),qOut=!s.played.includes('QS')&&!h.includes('QS'),un=smart?unseenCards(s,seat):null;
+  const threat=moonThreat(s,seat,smart);
+  const lowest=a=>a.slice().sort((x,y)=>rankIdx(x)-rankIdx(y))[0],highest=a=>a.slice().sort((x,y)=>rankIdx(y)-rankIdx(x))[0];
+  /* leading */
+  if(!s.trick.length){
+    if(smart&&qOut&&!h.some(c=>c==='KS'||c==='AS')){const sp=L.filter(c=>c[1]==='S');if(sp.length)return lowest(sp)}/* smoke out the Queen */
+    const safe=L.filter(c=>c[1]!=='H'&&!(c[1]==='S'&&rankIdx(c)>=10&&(qOut||c==='QS')));const pool=safe.length?safe:L;
+    if(smart){/* lead the suit where we hold the lowest cards relative to what is still out */
+      const score=c=>{const su=c[1],higher=un.filter(u=>u[1]===su&&rankIdx(u)>rankIdx(c)).length,lower=un.filter(u=>u[1]===su&&rankIdx(u)<rankIdx(c)).length;return lower*3-higher+(su==='H'?2:0)};
+      return pool.slice().sort((x,y)=>score(x)-score(y)||rankIdx(x)-rankIdx(y))[0]}
+    return lowest(pool)}
+  /* following */
+  const led=suitOf(s.trick[0].card);let best=s.trick[0];for(const p of s.trick)if(power(p.card,led)>power(best.card,led))best=p;
+  const bp=power(best.card,led),last=s.trick.length===3,onTable=s.trick.reduce((a,p)=>a+cardPts(p.card,s.settings),0);
+  const follow=L.filter(c=>suitOf(c)===led);
+  if(threat>=0&&best.seat===threat&&(onTable>0||!last)){/* stop a moon: take a trick with a point in it, cheaply if possible */
+    const win=L.filter(c=>power(c,led)>bp&&c!=='QS').sort((x,y)=>power(x,led)-power(y,led));if(win.length&&(onTable>0||last))return win[0]}
+  if(follow.length){
+    const under=follow.filter(c=>power(c,led)<bp);
+    if(led==='S'&&h.includes('QS')&&L.includes('QS')&&(best.card==='KS'||best.card==='AS'))return 'QS';
+    if(last&&onTable<=0){/* nobody can dump on us: win cheaply with our highest, but never take the Queen ourselves */
+      const ok=follow.filter(c=>c!=='QS');if(ok.length)return highest(ok)}
+    if(under.length){const u=under.filter(c=>c!=='QS'||best.card==='KS'||best.card==='AS');return highest(u.length?u:under)}
+    /* we must win: take it with the highest card, but keep the Queen out of it if possible */
+    const nq=follow.filter(c=>c!=='QS');return nq.length?(led==='S'&&qOut?lowest(nq):highest(nq)):follow[0]}
+  /* can't follow: unload the most dangerous card, but never feed a player who is going for the moon */
+  if(threat>=0&&best.seat===threat){const safe=L.filter(c=>!isPointCard(c));if(safe.length)return highest(safe)}
+  if(L.includes('QS'))return 'QS';
+  if(qOut||!s.played.includes('QS')){const big=L.filter(c=>c==='AS'||c==='KS');if(big.length)return highest(big)}
+  const hearts=L.filter(c=>c[1]==='H');if(hearts.length)return highest(hearts);
+  const cnt=c=>b[c[1]].length;
+  return L.slice().sort((x,y)=>(rankIdx(y)-rankIdx(x))||(cnt(x)-cnt(y)))[0]}
+
+/* ---------- drawing the table ---------- */
+const face=c=>`<b>${rk(c)}<small>${SYM[c[1]]}</small></b><i>${SYM[c[1]]}</i><span class="c2">${rk(c)}</span>`;
+const cardHTML=(c,extra='')=>`<span class="card ${isRed(c)?'red':''} ${extra}">${face(c)}</span>`;
+const fmt=n=>(n>0?'+':n<0?'−':'')+Math.abs(n);
+const who=(i,m)=>i===m?'You':esc(nm(S,i));
+let passSel=new Set(),passSelKey='';
+function rulesText(st){const r=[`playing to ${st.target} (lowest score wins)`];
+  r.push(st.passing==='none'?'no passing':st.passing==='nohold'?'pass left, right, then across':'pass left, right, across, then hold');
+  r.push(st.moon==='subtract'?'shooting the moon takes 26 off your score':'shooting the moon gives everyone else 26');
+  r.push(st.queenBreaks?'the Queen of Spades breaks hearts':'only a heart breaks hearts');
+  r.push(st.firstPoints?'points allowed on the first trick':'no points on the first trick');
+  if(st.jackDiamonds)r.push('the Jack of Diamonds is worth −10');if(st.renege)r.push('reneging allowed');if(st.training)r.push('training mode on');return r.join(', ')}
+/* overlap the hand just enough to fit the screen */
+function fitHand(){const H=$('#hand'),cs=H.querySelectorAll('button.card');if(!cs.length)return;
+  const W=H.clientWidth-8,w=cs[0].getBoundingClientRect().width,n=cs.length;
+  H.style.setProperty('--ov',(n>1?Math.min(4,(W-n*w)/(n-1)):0).toFixed(1)+'px')}
+try{new ResizeObserver(()=>fitHand()).observe(document.querySelector('#hand'))}catch(e){addEventListener('resize',fitHand)}
+const passTarget=m=>(m+S.dir)%4;
+function seatHTML(seat,area){const p=S.seats[seat];if(!p)return'';const tags=[];
+  if(S.phase==='pass'&&S.passes)tags.push([S.passes[seat]?'Passed':'Choosing cards','']);
+  else if(S.pts)tags.push([`${S.pts[seat]} point${S.pts[seat]===1?'':'s'}`,S.pts[seat]>0?'pts':S.pts[seat]<0?'moon':'zero']);
+  if(S.result&&S.result.moon===seat)tags.push(['Shot the moon','moon']);
+  const n=(S.hands[seat]||[]).length,you=seat===mySeat(),waiting=S.turn===seat||(S.phase==='pass'&&S.passes&&!S.passes[seat]);
+  return `<div class="seat ${waiting?'turn':''}" data-seat="${seat}" style="grid-area:${area}"><div class="nm">${you?'You':esc(p.name)}${p.type==='bot'?' <span class="bot">computer</span>':''}</div><div class="tg">${tags.map(t=>`<span class="${t[1]}">${t[0]}</span>`).join('')}</div>${you?'':`<div class="backs">${'<i></i>'.repeat(n)}</div>`}</div>`}
+function renderGame(){const m=mySeat(),v=view();const oldRects={};document.querySelectorAll('#hand button.card').forEach(b=>oldRects[b.dataset.card]=b.getBoundingClientRect());
+  const rel=s=>(s-v+4)%4,areas=['b','l','t','r'],cell=[[3,2],[2,1],[1,2],[2,3]],order=[0,1,2,3].map(i=>(v+i)%4);
+  const lo=Math.min(...S.score);
+  const info=S.phase==='pass'?`Pass 3 cards to the ${PASS_NAMES[S.dir]}${S.dir===2?'':''}`:(S.broken?'Hearts are broken':'Hearts not broken yet');
+  $('#top').className='top top4';
+  $('#top').innerHTML=order.map(p=>`<div class="sc4 ${S.hand>1||S.phase==='gameEnd'?(S.score[p]===lo?'lead':''):''}"><span>${p===m?'You':esc(nm(S,p))}</span><b>${S.score[p]}</b><small class="muted">${S.pts?S.pts[p]:0} this hand</small></div>`).join('')+
+    `<div class="info"><b>${info}</b> <span class="muted">· Hand ${S.hand||1} · to ${S.settings.target} · ${LEVELS[S.settings.level]||'Normal'} computers</span></div>`;
+  let center='';
+  if(S.phase==='pass')center=`<div class="msg">Everyone passes 3 cards to the ${PASS_NAMES[S.dir]}${m>=0?`. Yours go to <b>${esc(nm(S,passTarget(m)))}</b>`:''}.</div>`;
+  else if(S.phase==='play'||S.phase==='trickEnd')center=S.trick.map(p=>{const[r,c]=cell[rel(p.seat)];return `<div data-tc="${p.seat}" style="grid-area:${r}/${c}">${cardHTML(p.card,S.phase==='trickEnd'&&p.seat===S.winner?'win':'')}</div>`}).join('')+(S.phase==='trickEnd'?`<div style="grid-area:2/2;font-size:14px;text-align:center">${S.winner===m?'You take':esc(nm(S,S.winner))+' takes'} it${S.trick.some(p=>isPointCard(p.card)||(p.card==='JD'&&S.settings.jackDiamonds))?` (${fmt(S.trick.reduce((a,p)=>a+cardPts(p.card,S.settings),0)).replace('+','')} pts)`:''}</div>`:'');
+  else if(S.result){const R=S.result,W=S.gameWinner;
+    const top=R.renege?`<p>${who(R.offender,m)} reneged, and ${who(R.caller,m).toLowerCase()==='you'?'you':esc(nm(S,R.caller))} caught it. ${R.offender===m?'You take':esc(nm(S,R.offender))+' takes'} 26 points.</p>`:R.moon>=0?`<p><b>${R.moon===m?'You shot the moon!':esc(nm(S,R.moon))+' shot the moon!'}</b></p>`:'';
+    center=`<div class="msg result">${top}<table class="rt"><thead><tr><th></th><th>This hand</th><th>Total</th></tr></thead><tbody>${order.map(p=>`<tr class="${S.score[p]===lo?'lo':''}"><td>${who(p,m)}</td><td>${fmt(R.add[p])}</td><td>${S.score[p]}</td></tr>`).join('')}</tbody></table>${S.phase==='gameEnd'&&!replay?`<p class="gw">${W===m?'You win':esc(nm(S,W))+' wins'} with ${S.score[W]} points!</p>`:`<small>${replay?'Replay finished.':'Next hand coming up…'}${S.settings.renege&&!R.renege?' There\'s still time to call a renege.':''}</small>`}</div>`}
+  $('#felt').innerHTML=[1,2,3].map(r=>seatHTML((v+r)%4,areas[r])).join('')+`<div class="center">${center}</div>`+seatHTML(v,'b');
+  $('#felt').classList.toggle('res',!!S.result&&['handEnd','gameEnd'].includes(S.phase));
+  const myPass=m>=0&&S.phase==='pass'&&S.passes&&!S.passes[m];
+  const myTurn=myPass||(m>=0&&S.turn===m),locked=lockSeq===S.seq&&Date.now()-lockAt<6000,dis=locked?'disabled':'';let A='';
+  const key=S.hand+'|'+m;if(key!==passSelKey){passSelKey=key;passSel=new Set()}
+  if(m<0)A=S.seats.some(p=>p&&p.type==='bot')?`<p>You're watching this game.</p><button data-a="takeSeat">Take a computer's seat</button>`:`<p>You're watching. The table is full.</p>`;
+  else if(myPass)A=`<p>Choose 3 cards to pass to ${esc(nm(S,passTarget(m)))} (${PASS_NAMES[S.dir]}).</p><button data-a="passGo" ${passSel.size===3&&!locked?'':'disabled'}>Pass ${passSel.size===3?'these 3 cards':passSel.size+' of 3 chosen'}</button>`;
+  else if(S.phase==='pass')A=`<p class="wait">Waiting for everyone to pass…</p>`;
+  else if(myTurn&&S.phase==='play')A=S.settings.renege?`<p>Your turn. Play a card, and follow suit if you can.</p>`:`<p>Your turn. Tap a highlighted card to play it.</p>`;
+  else if(S.phase==='gameEnd')A=isHost()?'<button data-a="again">Play again</button><button class="ghost" data-a="leave">Leave table</button>':'<p>Waiting for the host to start a new game.</p><button class="ghost" data-a="leave">Leave table</button>';
+  else if(S.turn>=0)A=`<p class="wait">Waiting for ${esc(nm(S,S.turn))}…</p>`;
+  else if(S.phase==='trickEnd')A=`<p class="wait">${S.winner===m?'You take':esc(nm(S,S.winner))+' takes'} the trick</p>`;
+  else if(S.phase==='handEnd'&&S.result)A=`<p class="wait">Hand over: you ${fmt(S.result.add[m]).replace(/^0$/,'0')} this hand, ${S.score[m]} in all</p>`;
+  if(S.settings.renege&&m>=0&&['play','trickEnd','handEnd'].includes(S.phase)&&!(S.result&&S.result.renege)&&!(S.falseCalls||[]).includes(m))A+=`<button class="ghost" data-a="renege" ${dis}>Call renege</button>`;
+  if(replay&&['handEnd','gameEnd'].includes(S.phase))A=replayDoneHTML();
+  if(locked)A+='<p class="muted">Sending…</p>';
+  const ev=(S.log||[]).slice(-1)[0];
+  $('#act').className='status'+(myTurn&&!locked?' you':'');
+  $('#act').innerHTML=(ev?`<p class="ev">${esc(ev)}</p>`:'')+`<div class="main">${A}</div>`;
+  if(m>=0){const h=S.hands[m]||[];
+    const ok=new Set(locked?[]:myPass?h:(myTurn&&S.phase==='play'?(S.settings.renege?h:legal(h,S)):[]));
+    const got=new Set(['play','trickEnd'].includes(S.phase)&&!(S.tricksLog||[]).length?(S.received&&S.received[m])||[]:[]),out=new Set(S.phase==='pass'&&S.passes&&Array.isArray(S.passes[m])?S.passes[m]:[]);
+    const so={C:0,D:1,S:2,H:3},ord=c=>so[c[1]]*100+rankIdx(c);
+    const hs=h.slice().sort((a,b)=>ord(a)-ord(b));$('#hand').style.setProperty('--n',Math.max(hs.length,1));
+    $('#hand').innerHTML=hs.map(c=>`<button class="card ${isRed(c)?'red':''} ${ok.has(c)?'ok':''} ${passSel.has(c)?'sel':''} ${got.has(c)?'got':''} ${out.has(c)?'out':''}" data-card="${c}" ${ok.has(c)?'':'disabled'} aria-label="${cardName(c)}${got.has(c)?' (passed to you)':''}">${face(c)}</button>`).join('')}
+  else $('#hand').innerHTML='';
+  fitHand();
+  afterRender(m,oldRects,myTurn);
+  renderCoach(m,myTurn);renderTools();
+  renderTableInfo()}
+
+/* ---------- coaching for Hearts ---------- */
+const G={
+  trickNo:s=>(s.tricksLog||[]).length+1,
+  cardName:c=>cardName(c),
+  snapKey(s){if(s.fresh)return{start:true,label:s.phase==='pass'?'the start (passing)':'the start'};
+    if(s.phase==='play'&&!s.trick.length){const n=G.trickNo(s);return{label:'trick '+n+(n===1?' (2♣ lead)':'')}}return null},
+  outcome(s){const R=s.result,m=mySeat(),p=m>=0?m:0;if(!R)return'';
+    return `${p===m?'you':nm(s,p)} ${fmt(R.add[p])} this hand, ${s.score[p]} in all`+(R.moon>=0?` (${R.moon===m?'you':nm(s,R.moon)} shot the moon)`:'')+(R.renege?' after a renege':'')},
+  ladder(m){const L=['QS'].concat(RANKS.slice().reverse().map(r=>r+'H')),gone=new Set(S.played||[]),mine=new Set(S.hands[m]||[]);
+    return '<span class="lt">Point cards: the Queen of Spades is 13, each heart is 1</span>'+L.map(c=>`<span class="chip ${isRed(c)?'red':''} ${gone.has(c)?'gone':''} ${mine.has(c)?'mine':''}">${cardName(c)}${c==='QS'?'<small>13 points</small>':''}</span>`).join('')+
+      (S.settings.jackDiamonds?`<span class="chip red ${gone.has('JD')?'gone':''} ${mine.has('JD')?'mine':''}">J♦<small>−10</small></span>`:'')+
+      `<span class="lk"><i class="mine"></i>in your hand <i class="gone"></i>already played</span>`},
+  bidAdvice(m){const a=coachPick(m);if(!a||!a.cards)return'';const cs=a.cards,h=S.hands[m],lowS=h.filter(c=>c[1]==='S'&&rankIdx(c)<10).length;
+    const why=[];if(cs.includes('QS'))why.push(`you only have ${lowS} low spade${lowS===1?'':'s'} to protect the Queen of Spades`);
+    if(cs.some(c=>c==='AS'||c==='KS'))why.push('the Ace or King of Spades can catch the Queen when someone else drops it');
+    if(cs.some(c=>c[1]==='H'&&rankIdx(c)>=9))why.push('high hearts tend to win tricks full of points');
+    if(cs.some(c=>c[1]==='C'||c[1]==='D'))why.push('getting rid of a short suit lets you throw away points when it\'s led');
+    return `<b>Coach:</b> pass ${cs.map(cardName).join(', ')}. ${why.length?'Why: '+why.join('; ')+'.':'These are your most dangerous cards.'}`},
+  reason(s,m,card){const h=s.hands[m],qOut=!s.played.includes('QS')&&!h.includes('QS'),threat=moonThreat(s,m,true);
+    if(!s.trick.length){if(card==='2C')return'The 2 of clubs always leads the first trick.';
+      if(card[1]==='S'&&qOut&&rankIdx(card)<10)return'Leading a low spade helps force out the Queen of Spades while someone else has to play it.';
+      return'Lead a low card so someone else is likely to win the trick.'}
+    const led=suitOf(s.trick[0].card);let best=s.trick[0];for(const p of s.trick)if(power(p.card,led)>power(best.card,led))best=p;
+    const wins=power(card,led)>power(best.card,led),pts=s.trick.reduce((a,p)=>a+cardPts(p.card,s.settings),0);
+    if(threat>=0&&best.seat===threat&&wins)return`${nm(s,threat)} has every point so far and could shoot the moon, so take a point to stop them.`;
+    if(suitOf(card)!==led){if(card==='QS')return`You're out of ${NAME[led]}, so drop the Queen of Spades on someone else.`;
+      if(threat>=0&&best.seat===threat)return`Don't hand points to ${nm(s,threat)}, who could shoot the moon. Throw a safe card instead.`;
+      if(card[1]==='H')return`You're out of ${NAME[led]}, so get rid of a heart while someone else is winning.`;
+      return`You're out of ${NAME[led]}, so throw away your most dangerous card.`}
+    if(card==='QS'&&!wins)return'Someone played a higher spade, so this is a perfect chance to drop the Queen on them.';
+    if(!wins)return'Play the highest card that still loses this trick, to get rid of a high card safely.';
+    if(s.trick.length===3&&pts<=0)return'No points are on this trick and you play last, so win it and get rid of a high card.';
+    return'You can\'t stay under, so win with your highest card and keep your low cards for later.'},
+  mistake(adv,card,m){const tr=adv.trick;if(!tr.length)return'';const led=suitOf(tr[0].card);let best=tr[0];
+    for(const p of tr)if(power(p.card,led)>power(best.card,led))best=p;
+    if(card==='QS'&&led==='S'&&power(card,led)>power(best.card,led)&&tr.length===3)return'<b>You won your own Queen of Spades.</b>';return''},
+  isLegal:(s,m,card)=>legal(s.hands[m],s).includes(card),
+  renegeText(s,m,card){if(!s.trick.length){if(firstTrick(s)&&s.hands[m].includes('2C'))return'The first trick has to start with the 2 of clubs.';
+      return'Hearts aren\'t broken yet, and you have other suits you could lead.'}
+    const led=suitOf(s.trick[0].card);if(!s.hands[m].some(c=>c[1]===led))return'Points can\'t be played on the first trick unless you have nothing else.';
+    return`${NAME[led]} were led and you still have one. Playing ${cardName(card)} would be a renege.`},
+  tips:['Every heart is 1 point and the Queen of Spades is 13. The lowest score wins.',
+    'Pass the Queen of Spades if you don\'t have several low spades to hide it behind.',
+    'Getting rid of every card in a short suit lets you throw away points when that suit is led.',
+    'Lead low spades to flush out the Queen while you aren\'t the one holding it.',
+    'If one player is taking every point, take a heart yourself to stop them shooting the moon.',
+    'When you can\'t win a trick, play the highest card that still loses. It\'s a safe way to unload high cards.',
+    'Keep track of the Queen of Spades. Once it\'s gone, your high spades are safe.',
+    'Shooting the moon means taking all 13 hearts and the Queen. It\'s a big swing, but it\'s risky.']};
+
+startTable();
+</script>
+</body>
+</html>

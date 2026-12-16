@@ -53,13 +53,14 @@ function status(){if(mode==='host'){if(!anyUp())return connLine('Connecting to t
   else if(mode==='guest'){if(!anyUp())connLine('Connecting to the game relay…');else if(!gotState)connLine('Looking for table '+code+'…');
     else if(hostGone&&mySeat()>=0)connLine(`<span>The host hasn't been heard from in a while. They may have closed the game.</span> <button class="sm" data-a="takeover">Continue as host</button>`,true);
     else connLine('')}}
-function redact(s,uid){const c=clone(s),seat=c.seats.findIndex(p=>p&&p.uid===uid);c.hands=c.hands.map((h,i)=>i===seat?h:h.map(()=>'XX'));c.reneges=[];if(GAME.redact)GAME.redact(c);return c}
+function redact(s,uid){const c=clone(s),seat=c.seats.findIndex(p=>p&&p.uid===uid);c.hands=c.hands.map((h,i)=>i===seat?h:h.map(()=>'XX'));c.reneges=[];if(GAME.redact)GAME.redact(c,seat);return c}
 function sendState(uid){pub(stTopic(uid),{type:'state',s:redact(S,uid)},true)}
 function commit(ns){ns.seq=(S?S.seq:0)+1;S=ns;trackHand();render();
   if(mode==='host'){for(const u of known.keys())sendState(u);if(claimed)pub(bkTopic(),bkMsg(),true);saveHostState();status()}
   hostTick()}
 function hostTick(){if(!isHost()||tickSeq===S.seq||(mode==='host'&&!claimed))return;tickSeq=S.seq;if(replay&&['handEnd','gameEnd'].includes(S.phase))return;clearTimeout(tickT);const q=S.seq,ph=S.phase;
   const later=(ms,f)=>{tickT=setTimeout(()=>{if(S&&S.seq===q&&isHost())f()},ms)};
+  if(GAME.hostTick&&GAME.hostTick(S,later))return;
   if(ph==='drawDealer')later(GAME.drawMs(S),()=>commit(GAME.afterDraw(clone(S))));
   else if(ph==='trickEnd')later(GAME.trickMs||2000,()=>commit(botRenege(S,'trick')||advanceTrick(clone(S))));
   else if(ph==='handEnd'){if(S.settings.renege&&!(S.result&&S.result.renege))later(1000,()=>{const ns=botRenege(S,'hand');if(ns)return commit(ns);tickT=setTimeout(()=>{if(S&&S.seq===q&&isHost())commit(finishHand(clone(S)))},Math.max(500,GAME.resultMs-1000))});
@@ -90,7 +91,7 @@ function onHostMsg(t,m){if(!S)return;
   if(m.type==='hello'){if(isNew||m.need)sendState(uid);status();return}
   if(m.type!=='act'||!m.n||seen.has(m.n))return;seen.add(m.n);const a=m.a||{};let ns=null;
   if(a.t==='join')ns=handleJoin(S,uid,a.name,Number(a.seat));else if(a.t==='leave')ns=handleLeave(S,uid);
-  else if(a.t==='renege'||a.t==='look')ns=apply(S,S.seats.findIndex(p=>p&&p.uid===uid),a);
+  else if(['renege','look'].concat(GAME.anySeqActs||[]).includes(a.t))ns=apply(S,S.seats.findIndex(p=>p&&p.uid===uid),a);
   else if(m.seq===S.seq)ns=apply(S,S.seats.findIndex(p=>p&&p.uid===uid),a);
   if(ns)commit(ns);else sendState(uid)}
 function switchCode(){/* the code was already in use: quietly pick another before anyone sees it */
@@ -213,7 +214,7 @@ function afterRender(m,oldRects,myTurn){
   const dk=S.code+'|'+S.hand+'|'+S.dealer;
   if(GAME.freshDeal(S)&&dk!==dealKey){dealKey=dk;if(!calm())startDeal(m)}
   else applyDealMask(m);
-  if(S.phase!==GAME.dealPhase)dealing=null;
+  if(GAME.dealPhase&&S.phase!==GAME.dealPhase)dealing=null;
   /* cards played to the trick */
   const k=p=>p.seat+':'+p.card,cur=['play','trickEnd'].includes(S.phase)?S.trick:[];
   const fresh=cur.filter(p=>!prevTrick.includes(k(p)));prevTrick=cur.map(k);
@@ -229,10 +230,10 @@ function afterRender(m,oldRects,myTurn){
 function setSound(on){soundOn=on;LS.sound=on;saveLS();if(on){audio();setTimeout(()=>snd('turn'),60)}const b=$('#snd');if(b){b.setAttribute('aria-pressed',on);b.querySelector('span').textContent=on?'Sound on':'Sound off'}}
 
 /* ---------- training mode and replay (game rules come from G) ---------- */
-let coachOn=LS.coach===true,coachNote=null,hintKey='',lastAdvice=null,pendingRenege=null,coachHTMLCache='';
+let coachNote=null,hintKey='',lastAdvice=null,pendingRenege=null,coachHTMLCache='';
 let hist=null,lastHand=null,replay=null,realS=null,replayPick=0,toolsHTMLCache='';
 const turnKeyNow=()=>S.hand+'|'+S.phase+'|'+S.turn+'|'+(S.trick||[]).length+'|'+G.trickNo(S);
-function setCoach(on){coachOn=on;LS.coach=on;saveLS();coachNote=null;const b=$('#coachBtn');if(b){b.setAttribute('aria-pressed',on);b.querySelector('span').textContent=on?'Training on':'Training'}if(S)render()}
+const coachOn=()=>!!(S&&S.settings&&S.settings.training);
 function coachPick(m){const s=clone(S);s.settings.level='hard';try{const a=botAct(s,m);return a}catch(e){return null}}
 function trackHand(){if(mode!=='local'||replay||!S||!S.hand)return;
   const k=G.snapKey(S);
@@ -260,7 +261,7 @@ function evalMyPlay(m){/* compare the card you just played with what the coach w
   if(mine.card===lastAdvice.card)coachNote={key:lastAdvice.key,html:`<b>Good play.</b> ${G.cardName(mine.card)} is what the coach would play too.${extra?' '+extra:''}`};
   else coachNote={key:lastAdvice.key,html:`${extra?extra+' ':''}You played ${G.cardName(mine.card)}. The coach would have played <b>${G.cardName(lastAdvice.card)}</b>: ${esc(lastAdvice.reason)}`}}
 function renderCoach(m,myTurn){const C=$('#coach');if(!C)return;
-  if(!coachOn||m<0||!S||S.phase==='drawDealer'){C.hidden=true;if(coachHTMLCache){coachHTMLCache='';C.innerHTML=''}return}
+  if(!coachOn()||m<0||!S||S.phase==='drawDealer'){C.hidden=true;if(coachHTMLCache){coachHTMLCache='';C.innerHTML=''}return}
   evalMyPlay(m);
   const tk=turnKeyNow(),bidPh=GAME.bidPhases;let adv='';
   if(pendingRenege&&pendingRenege.key===tk)adv=`<b>Careful:</b> ${pendingRenege.text} Tap the card again if you want to play it anyway.`;
@@ -274,16 +275,16 @@ function renderCoach(m,myTurn){const C=$('#coach');if(!C)return;
   C.hidden=false;if(html!==coachHTMLCache){coachHTMLCache=html;C.innerHTML=html}
   if(hintKey===tk&&lastAdvice&&lastAdvice.key===tk){const b=document.querySelector(`#hand [data-card="${lastAdvice.card}"]`);if(b)b.classList.add('hint')}}
 /* training mode warns before a renege instead of letting you get caught */
-function renegeCheck(card){if(!coachOn||!S||S.phase!=='play')return true;const m=mySeat();if(m<0||S.turn!==m||G.isLegal(S,m,card))return true;
+function renegeCheck(card){if(!coachOn()||!S||S.phase!=='play')return true;const m=mySeat();if(m<0||S.turn!==m||G.isLegal(S,m,card))return true;
   const tk=turnKeyNow();if(pendingRenege&&pendingRenege.key===tk&&pendingRenege.card===card){pendingRenege=null;return true}
   pendingRenege={key:tk,card,text:G.renegeText(S,m,card)};render();return false}
 
 /* ---------- buttons and start-up ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
-  if(b.id==='snd')return setSound(!soundOn);if(b.id==='coachBtn')return setCoach(!coachOn);if(b.id==='create')return createTable();if(b.id==='solo')return solo();if(b.id==='join')return joinFromForm();
+  if(b.id==='snd')return setSound(!soundOn);if(b.id==='create')return createTable();if(b.id==='solo')return solo();if(b.id==='join')return joinFromForm();
   if(d.sit)return sendAct({t:'join',name:myName(),seat:+d.sit});
   if(d.card&&!renegeCheck(d.card))return;
-  if(d.card)return sendAct(GAME.cardAct?GAME.cardAct(d.card):{t:'play',card:d.card});
+  if(d.card){const a=GAME.cardAct?GAME.cardAct(d.card):{t:'play',card:d.card};if(a)sendAct(a);return}
   if(d.bot){const p=S.seats[+d.bot];if(p){const ns=handleLeave(S,p.uid);if(ns)commit(ns)}return}
   if(GAME.onClick&&GAME.onClick(b,d))return;
   switch(d.a){case'renege':return sendAct({t:'renege'});case'hint':hintKey=turnKeyNow();return render();case'replay':return startReplay(replayPick);case'replayAgain':return startReplay(replay?replay.pick:0);case'replayBack':return endReplay();
@@ -293,7 +294,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='replayFrom')replayPick=+e.target.value});
 function startTable(){
   $('#codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinFromForm()});
-  $('#nameA').value=$('#nameB').value=LS.name||'';setSound(soundOn);setCoach(coachOn);
+  $('#nameA').value=$('#nameB').value=LS.name||'';setSound(soundOn);
   $('#fan').innerHTML=GAME.fan.map((c,i)=>cardHTML(c).replace('class="card','style="transform:translateX(-50%) rotate('+(i-2)*13+'deg)" class="card')).join('');
   {const h=(location.hash||'').slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(h))$('#codeIn').value=h}
   const ready=typeof mqtt!=='undefined';$('#create').disabled=$('#join').disabled=!ready;

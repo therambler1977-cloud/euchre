@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<link rel="stylesheet" href="/shared/table.css?v=20261215c">
+<link rel="stylesheet" href="/shared/table.css?v=20261215d">
 <style>
 /* Euchre uses only the shared table styles */
 </style>
@@ -36,6 +36,7 @@
         <label>Computer players<select id="level"><option value="easy">Easy: plays loosely and makes mistakes</option><option value="normal" selected>Normal: solid basic play</option><option value="hard">Hard: remembers every card played</option></select></label>
         <label class="chk"><input type="checkbox" id="stick" checked> Stick the dealer (if everyone passes twice, the dealer must call trump)</label>
         <label class="chk"><input type="checkbox" id="renege" checked> Allow reneging: no hints about which cards you can play, and a team caught reneging gives up 2 points</label>
+        <label class="chk"><input type="checkbox" id="training"> Training mode: a coach panel for every player with tips, hints, the trump ladder and a warning before a renege</label>
         <button id="create" disabled>Create online table</button>
         <button id="solo" class="ghost">Practice solo vs. 3 computers</button>
       </div>
@@ -71,7 +72,7 @@
 
 <section id="game" hidden>
   <div class="top" id="top"></div>
-  <div class="fw"><div class="felt" id="felt"></div><button id="snd" class="ghost sm" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="waves"/></svg><span>Sound on</span></button><button id="coachBtn" aria-pressed="false" title="Training mode: tips, hints and the trump ladder"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3 1 9l11 6 9-4.9V17h2V9L12 3zm-6.8 9.6V16c0 1.9 3 3.5 6.8 3.5s6.8-1.6 6.8-3.5v-3.4L12 16.3l-6.8-3.7z"/></svg><span>Training</span></button></div>
+  <div class="fw"><div class="felt" id="felt"></div><button id="snd" class="ghost sm" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="waves"/></svg><span>Sound on</span></button></div>
   <div class="status" id="act" role="status" aria-live="polite"></div>
   <div class="coach" id="coach" hidden></div>
   <div class="hand" id="hand"></div>
@@ -86,7 +87,7 @@
 <script>
 /* Euchre table settings and hooks used by the shared table code (/shared/table.js) */
 const GAME={id:'euchre',storeKey:'euchre-table',topic:'euchre-table-v2/',clientPrefix:'eu_',fan:['JH','JD','AH','KH','QH'],teams:true,
-  settings(){return{target:+$('#target').value||10,stick:$('#stick').checked,renege:$('#renege').checked,level:BP[$('#level').value]?$('#level').value:'normal'}},
+  settings(){return{target:+$('#target').value||10,stick:$('#stick').checked,renege:$('#renege').checked,training:$('#training').checked,level:BP[$('#level').value]?$('#level').value:'normal'}},
   newState(b){return Object.assign(b,{score:[0,0],hands:[[],[],[],[]],dealer:0,turn:-1})},
   startGame(s){s.score=[0,0];
     const d=deck(),st=Math.floor(Math.random()*4),draws=[];
@@ -101,13 +102,13 @@ const GAME={id:'euchre',storeKey:'euchre-table',topic:'euchre-table-v2/',clientP
   deal:{step:170,count:8,soundEvery:1,packets(order){const pk=[];[3,2,3,2].forEach((n,i)=>pk.push({s:order[i],n}));[2,3,2,3].forEach((n,i)=>pk.push({s:order[i],n}));return pk}},
   trickMs:2000,resultMs:2000,renegeResultMs:4000,
   iWonHand:(s,m)=>s.result.team===m%2,
-  lobbyRules:st=>`Playing to ${st.target} points${st.stick?', stick the dealer':''}${st.renege?', reneging allowed':''}.`,
+  lobbyRules:st=>`Playing to ${st.target} points${st.stick?', stick the dealer':''}${st.renege?', reneging allowed':''}${st.training?', training mode on':''}.`,
   cardAct:card=>S.phase==='discard'?{t:'discard',card}:{t:'play',card},
   onClick(b,d){if(d.call){sendAct({t:'call',suit:d.call,alone:!!($('#aloneChk')&&$('#aloneChk').checked)});return true}
     if(d.a==='order'){sendAct({t:'order',alone:false});return true}if(d.a==='alone'){sendAct({t:'order',alone:true});return true}
     if(d.a==='pass'){sendAct({t:'pass'});return true}return false}};
 </script>
-<script src="/shared/table.js?v=20261215c"></script>
+<script src="/shared/table.js?v=20261215d"></script>
 <script>
 /* ---------- cards & rules ---------- */
 const SUITS=['S','H','D','C'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};

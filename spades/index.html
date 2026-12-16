@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<link rel="stylesheet" href="/shared/table.css?v=20261215c">
+<link rel="stylesheet" href="/shared/table.css?v=20261215d">
 <style>
 /* spades */
 .card b{display:flex;flex-direction:column;align-items:center;width:max-content}
@@ -60,6 +60,7 @@ details.hr{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px
           <label class="chk"><input type="checkbox" id="bags" checked> Bag penalty: every 10 extra tricks (bags) cost 100 points</label>
           <label class="chk"><input type="checkbox" id="jokers"> Big and Little Jokers as the two highest spades (the 2♥ and 2♦ come out)</label>
           <label class="chk"><input type="checkbox" id="renege" checked> Allow reneging: no hints about which cards you can play, and a team caught reneging is set for the hand</label>
+        <label class="chk"><input type="checkbox" id="training"> Training mode: a coach panel for every player with tips, hints, the trump ladder and a warning before a renege</label>
         </details>
         <button id="create" disabled>Create online table</button>
         <button id="solo" class="ghost">Practice solo vs. 3 computers</button>
@@ -98,7 +99,7 @@ details.hr{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px
 
 <section id="game" hidden>
   <div class="top" id="top"></div>
-  <div class="fw"><div class="felt" id="felt"></div><button id="snd" class="ghost sm" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="waves"/></svg><span>Sound on</span></button><button id="coachBtn" aria-pressed="false" title="Training mode: tips, hints and the trump ladder"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3 1 9l11 6 9-4.9V17h2V9L12 3zm-6.8 9.6V16c0 1.9 3 3.5 6.8 3.5s6.8-1.6 6.8-3.5v-3.4L12 16.3l-6.8-3.7z"/></svg><span>Training</span></button></div>
+  <div class="fw"><div class="felt" id="felt"></div><button id="snd" class="ghost sm" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="waves"/></svg><span>Sound on</span></button></div>
   <div class="status" id="act" role="status" aria-live="polite"></div>
   <div class="coach" id="coach" hidden></div>
   <div class="hand" id="hand"></div>
@@ -113,7 +114,7 @@ details.hr{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px
 <script>
 /* Spades table settings and hooks used by the shared table code (/shared/table.js) */
 const GAME={id:'spades',storeKey:'spades-table',topic:'spades-table-v1/',clientPrefix:'sp_',fan:['TS','JS','AS','QS','KS'],teams:true,
-  settings(){return{target:+$('#target').value||500,loseAt:$('#loseAt').checked,nil:$('#nil').checked,blindNil:$('#blindNil').checked,firstLead:$('#firstLead').value==='2c'?'2c':'left',bags:$('#bags').checked,jokers:$('#jokers').checked,renege:$('#renege').checked,level:BP[$('#level').value]?$('#level').value:'normal'}},
+  settings(){return{target:+$('#target').value||500,loseAt:$('#loseAt').checked,nil:$('#nil').checked,blindNil:$('#blindNil').checked,firstLead:$('#firstLead').value==='2c'?'2c':'left',bags:$('#bags').checked,jokers:$('#jokers').checked,renege:$('#renege').checked,training:$('#training').checked,level:BP[$('#level').value]?$('#level').value:'normal'}},
   newState(b){return Object.assign(b,{score:[0,0],bags:[0,0],hands:[[],[],[],[]],dealer:0,turn:-1})},
   startGame(s){s.score=[0,0];s.bags=[0,0];delete s.gameWinner;
     const d=deck(s),st=Math.floor(Math.random()*4),draws=[0,1,2,3].map(i=>({seat:(st+i)%4,card:d[i]}));
@@ -133,7 +134,7 @@ const GAME={id:'spades',storeKey:'spades-table',topic:'spades-table-v1/',clientP
   onClick(b,d){if(d.bid){sendAct(d.bid==='nil'?{t:'bid',n:0,nil:1}:d.bid==='bnil'?{t:'bid',n:0,nil:2}:{t:'bid',n:+d.bid,nil:0});return true}
     if(d.a==='look'){sendAct({t:'look'});return true}return false}};
 </script>
-<script src="/shared/table.js?v=20261215c"></script>
+<script src="/shared/table.js?v=20261215d"></script>
 <script>
 /* ---------- cards & rules ---------- */
 const SUITS=['S','H','C','D'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};
@@ -313,7 +314,7 @@ const fmt=n=>(n>0?'+':n<0?'−':'')+Math.abs(n);
 function rulesText(st){const r=[`playing to ${st.target}`];
   if(st.loseAt)r.push('a team at −200 loses');r.push(st.nil?(st.blindNil?'Nil and Blind Nil allowed':'Nil allowed'):'no Nil');
   r.push(st.firstLead==='2c'?'2♣ leads first':'dealer\'s left leads first');r.push(st.bags?'10 bags cost 100':'no bag penalty');
-  if(st.jokers)r.push('Big and Little Jokers');if(st.renege)r.push('reneging allowed');return r.join(', ')}
+  if(st.jokers)r.push('Big and Little Jokers');if(st.renege)r.push('reneging allowed');if(st.training)r.push('training mode on');return r.join(', ')}
 /* overlap the hand just enough to fit the screen */
 function fitHand(){const H=$('#hand'),cs=H.querySelectorAll('button.card');if(!cs.length)return;
   const W=H.clientWidth-8,w=cs[0].getBoundingClientRect().width,n=cs.length;
