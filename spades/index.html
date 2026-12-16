@@ -7,91 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<link rel="stylesheet" href="/shared/table.css?v=20261215c">
 <style>
-/* VOICE: a friendly kitchen-table card night, warm and easy to read across the room
-   IDEA: the table itself: green baize, a wooden rail, real-looking cards
-   PICTURE: the felt with four seats, the trick in the middle, your hand fanned below
-   COLOUR and TYPE: baize green, rail walnut, card ivory, brass accent; Alegreya for card faces and titles, Alegreya Sans for text
-   LAYOUT: score strip, then the table, then your actions and hand; stacks naturally on a phone */
-:root{color-scheme:light dark;--bg:light-dark(#e9efe9,#0b1a12);--ink:light-dark(#13231a,#e7efe9);--felt:#1d6b42;--felt2:#13502f;--rail:#5a3a22;--card:#fbfaf5;--red:#c2252d;--blk:#1a1d22;--brass:#e0b04a;--mut:light-dark(#4f6357,#9fb4a6);--pan:light-dark(#ffffff,#13261b);--line:light-dark(#cfdad2,#24402f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:Alegreya,Georgia,serif;line-height:1.05;text-wrap:balance;margin:0}
-h1{font-size:clamp(32px,6vw,48px)}h2{font-size:24px}
-.wrap{max-width:980px;margin:0 auto;padding:clamp(14px,3vw,32px) max(4vw,12px)}
-button{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--brass);color:#2a1d05;cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
-button.ghost{background:transparent;color:inherit;border:2px solid currentColor}
-button:disabled{opacity:.45;cursor:not-allowed}
-input,select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--pan);color:var(--ink)}
-label{display:flex;flex-direction:column;gap:4px;font-weight:500}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
-.muted{color:var(--mut)}small{font-size:13px}
-.panel{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:20px}
-/* home */
-.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center;margin-bottom:24px}
-.fan{position:relative;height:220px}
-.fan .card{position:absolute;left:50%;bottom:10px;width:96px;transform-origin:50% 120%}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
-.chk{flex-direction:row;align-items:flex-start;gap:10px;min-height:44px;padding-top:6px}.chk input{flex:none;min-height:0;width:20px;height:20px;margin:2px 0 0;accent-color:#2f6fd6}
-/* cards */
-.card{--w:64px;width:var(--w);aspect-ratio:5/7;background:var(--card);border-radius:8px;box-shadow:0 2px 0 rgba(0,0,0,.25),0 6px 14px rgba(0,0,0,.25);color:var(--blk);display:flex;flex-direction:column;justify-content:space-between;padding:4px 6px;font-family:Alegreya,serif;font-weight:800;line-height:1;position:relative;border:1px solid #d8d3c4}
-.card.red{color:var(--red)}
-.card b{font-size:calc(var(--w)*.3)}.card i{font-style:normal;font-size:calc(var(--w)*.5);align-self:center;margin-bottom:calc(var(--w)*.12)}
-.card .c2{position:absolute;right:6px;bottom:4px;font-size:calc(var(--w)*.22)}
-.back{background:repeating-linear-gradient(45deg,#7a2430 0 4px,#8d2e3b 4px 8px);border:3px solid var(--card)}
-/* game */
-.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin-bottom:12px}
-.sc{display:flex;flex-direction:column}.sc b{font-family:Alegreya,serif;font-size:36px;line-height:1}.sc.r{text-align:right}
-.trump{text-align:center;font-weight:700}.trump .s{font-size:30px;line-height:1;display:block}
-.felt{background:radial-gradient(ellipse at 50% 40%,var(--felt),var(--felt2));border:clamp(8px,1.6vw,14px) solid var(--rail);border-radius:28px;box-shadow:inset 0 0 40px rgba(0,0,0,.35),0 10px 24px rgba(0,0,0,.25);color:#f3f6ef;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr) minmax(0,1fr);grid-template-areas:". t ." "l c r" ". b .";gap:8px;min-height:340px}
-.seat{text-align:center;padding:8px 6px;border-radius:12px;border:2px solid transparent;align-self:center}
-.seat.turn{border-color:var(--brass);background:rgba(0,0,0,.18)}
-.seat.out{opacity:.5}
-.nm{font-weight:700;overflow-wrap:anywhere}.bot{font-size:12px;background:rgba(255,255,255,.18);padding:1px 6px;border-radius:6px;font-weight:500}
-.tg{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-top:3px}.tg span{font-size:13px;background:var(--brass);color:#2a1d05;border-radius:6px;padding:0 6px;font-weight:700}
-.backs{display:flex;justify-content:center;margin-top:6px}.backs i{width:16px;height:22px;border-radius:3px;margin-left:-5px;background:repeating-linear-gradient(45deg,#7a2430 0 3px,#8d2e3b 3px 6px);border:1.5px solid var(--card)}
-.center{grid-area:c;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,auto);place-items:center;gap:4px;min-height:230px}
-.center .msg{grid-column:1/4;grid-row:1/4;text-align:center;max-width:30ch}
-.center .card{--w:clamp(46px,11vw,66px);transition:transform .25s}
-.center .win{outline:3px solid var(--brass);outline-offset:2px;transform:scale(1.06)}
-.act{margin:14px 0 8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;text-align:center;min-height:48px}
-.act p{margin:0;width:100%;font-weight:500}
-.suitb{font-size:22px;min-width:64px}.suitb.red{color:var(--red)}
-.hand{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:6px 0 10px}
-.hand button.card{--w:clamp(54px,15vw,78px);min-height:0;padding:4px 6px;cursor:default}
-.hand button.card.ok{cursor:pointer;transform:translateY(-8px);box-shadow:0 0 0 3px var(--brass),0 8px 16px rgba(0,0,0,.3)}
-.hand button.card:disabled{opacity:1;filter:saturate(.6) brightness(.93)}
-.result{background:rgba(0,0,0,.3);border-radius:14px;padding:14px;text-align:center}
-.result b{font-family:Alegreya,serif;font-size:26px;display:block}
-details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
-.tbl{display:grid;gap:8px}.tbl div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
-/* lobby */
-.code{font-family:Alegreya,serif;font-size:clamp(44px,10vw,72px);letter-spacing:.12em;font-weight:800;color:var(--brass);line-height:1}
-.lseats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:". s2 ." "s1 mid s3" ". s0 .";gap:10px;margin:18px 0}
-.lseat{background:rgba(0,0,0,.2);border-radius:12px;padding:10px;text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center}
-.lseat em{font-style:normal;font-size:13px;opacity:.85}.lseat button{min-height:40px;margin-top:4px}
-.mid{grid-area:mid;display:grid;place-items:center;text-align:center;font-family:Alegreya,serif;font-size:18px;opacity:.8}
-.conn{margin:0 0 12px;padding:8px 12px;border-radius:10px;background:var(--pan);border:1px solid var(--line);font-size:14px}
-.drawn{animation:deal .35s ease-out both}@keyframes deal{from{opacity:0;transform:translateY(-14px) scale(.9)}to{opacity:1;transform:none}}
-#game{max-width:780px;margin:0 auto}
-.fw{position:relative}
-#snd{position:absolute;top:clamp(14px,2.2vw,24px);right:clamp(14px,2.2vw,24px);min-height:36px;padding:0 10px;font-size:14px;display:inline-flex;gap:6px;align-items:center;border:1.5px solid rgba(255,255,255,.4);background:rgba(0,0,0,.22);color:#f3f6ef}
-@media(max-width:600px){.top{gap:6px}.sc span{font-size:14px;line-height:1.2}.th{display:none}.trump{font-size:14px}.trump .s{font-size:24px}.trump small{font-size:12px;display:block;line-height:1.3}#snd{min-height:34px;padding:0 8px}#snd span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
-#snd[aria-pressed=false] .waves{display:none}
-.status{margin:12px 0 6px;padding:10px 14px 12px;border-radius:14px;background:var(--pan);border:2px solid var(--line);text-align:center;min-height:64px}
-.status.you{border-color:var(--brass);box-shadow:0 0 0 4px rgba(224,176,74,.28)}
-.status .ev{margin:0 0 6px;font-size:15px;color:var(--mut)}
-.status .main{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
-.status .main p{margin:0;width:100%;font-size:19px;font-weight:700;line-height:1.3}
-.status .main p.wait{font-weight:500;font-size:18px}
-.status .main p.muted{font-size:15px;font-weight:500}
-#fly{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}
-.fcard{position:fixed;width:34px;height:48px;border-radius:5px;background:repeating-linear-gradient(45deg,#7a2430 0 3px,#8d2e3b 3px 6px);border:2px solid var(--card);box-shadow:0 3px 8px rgba(0,0,0,.35)}
-@media(min-width:700px){.status .main p{width:auto;margin-right:4px}}
-@media(min-width:900px){.felt{min-height:0}.center{min-height:clamp(170px,26vh,215px)}.center .card{--w:clamp(50px,5.2vw,62px)}.hand button.card{--w:clamp(58px,6.4vw,72px)}.sc b{font-size:32px}}
-@media(min-width:900px) and (max-height:820px){.center{min-height:160px}.top{margin-bottom:6px}.seat{padding:4px 6px}.wrap{padding-top:10px}.status{margin:8px 0 4px;padding:8px 12px 10px;min-height:0}.conn{margin-bottom:8px;padding:5px 10px}.felt{padding:8px}}
 /* spades */
 .card b{display:flex;flex-direction:column;align-items:center;width:max-content}
 .card b small{font-size:.78em;line-height:1;margin-top:1px}
@@ -111,28 +28,6 @@ details.hr{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px
 .center .msg{max-width:none}
 @media(min-width:700px){.bids{grid-template-columns:repeat(13,minmax(0,42px));gap:5px;width:auto}.bids button{min-height:40px}}
 @media(max-width:600px){#felt.res .seat[style*='grid-area:l'],#felt.res .seat[style*='grid-area:r']{display:none}#felt.res .center{grid-area:2/1/3/4}.rsw{grid-template-columns:1fr}.bids{grid-template-columns:repeat(7,minmax(0,40px));gap:5px}.bids button{min-height:40px}}
-/* training and replay */
-#coachBtn{position:absolute;top:clamp(14px,2.2vw,24px);left:clamp(14px,2.2vw,24px);min-height:36px;padding:0 10px;font-size:14px;display:inline-flex;gap:6px;align-items:center;border:1.5px solid rgba(255,255,255,.4);background:rgba(0,0,0,.22);color:#f3f6ef}
-#coachBtn[aria-pressed=true]{background:var(--brass);color:#2a1d05;border-color:var(--brass)}
-.coach{margin:0 0 6px;padding:8px 12px 10px;border-radius:14px;background:light-dark(#eef6ff,#10263a);border:1.5px solid light-dark(#b9d6f2,#28507a);font-size:15px;line-height:1.4}
-.coach p{margin:6px 0 0}.coach .note{padding:6px 8px;border-radius:8px;background:light-dark(#fff,#0b1a12)}
-.coach button.sm{min-height:36px;padding:0 12px;font-size:14px;margin-right:8px}
-.lad{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
-.lt{font-weight:700;font-size:13px;margin-right:4px}
-.chip{display:inline-flex;flex-direction:column;align-items:center;min-width:30px;padding:2px 5px;border-radius:6px;background:var(--card);color:#1a1d22;font-weight:800;font-family:Alegreya,serif;font-size:15px;line-height:1.1;border:2px solid #d8d3c4}
-.chip.red{color:var(--red)}.chip small{font-family:"Alegreya Sans",sans-serif;font-size:10px;font-weight:500;color:#555}
-.chip.mine{border-color:var(--brass);box-shadow:0 0 0 1px var(--brass)}.chip.gone{opacity:.35;text-decoration:line-through}
-.lk{font-size:12px;color:var(--mut);display:inline-flex;gap:5px;align-items:center;margin-left:auto}
-.lk i{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--card);border:2px solid var(--brass)}.lk i.gone{border-color:#d8d3c4;opacity:.35}
-.hand button.card.hint{box-shadow:0 0 0 4px #4ea1ff,0 8px 16px rgba(0,0,0,.3);transform:translateY(-12px);position:relative;z-index:2}
-.tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;margin:4px 0 8px;padding:8px 12px;border-radius:12px;border:1px dashed var(--line);text-align:center}
-.tools.on{border:2px solid #4ea1ff;background:light-dark(#eef6ff,#10263a)}
-.tools label{flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}.tools select{min-height:40px}.tools p{margin:0;width:100%}
-@media(max-width:600px){#coachBtn{min-height:34px;padding:0 8px}#coachBtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.lk{margin-left:0;width:100%}}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#13231a;color:#fff;padding:10px 16px;border-radius:10px;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
-#toast.on{opacity:1}
-@media(max-width:600px){.hero{grid-template-columns:1fr}.fan{height:170px}.fan .card{width:76px}.felt{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);padding:8px;border-radius:20px}.sc b{font-size:28px}.lseats{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"s2 s3" "s1 s0";}.mid{display:none}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}.drawn{animation:none!important}}
 </style>
 </head>
 <body>
@@ -216,15 +111,30 @@ details.hr{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px
 <div id="fly" aria-hidden="true"></div>
 
 <script>
-{
-const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const clone=o=>JSON.parse(JSON.stringify(o));
-const rnd=()=>Math.random().toString(36).slice(2,10);
-let LS={};try{LS=JSON.parse(localStorage.getItem('spades-table')||'{}')}catch(e){}
-const saveLS=()=>{try{localStorage.setItem('spades-table',JSON.stringify(LS))}catch(e){}};
-let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3500)};
-
+/* Spades table settings and hooks used by the shared table code (/shared/table.js) */
+const GAME={id:'spades',storeKey:'spades-table',topic:'spades-table-v1/',clientPrefix:'sp_',fan:['TS','JS','AS','QS','KS'],teams:true,
+  settings(){return{target:+$('#target').value||500,loseAt:$('#loseAt').checked,nil:$('#nil').checked,blindNil:$('#blindNil').checked,firstLead:$('#firstLead').value==='2c'?'2c':'left',bags:$('#bags').checked,jokers:$('#jokers').checked,renege:$('#renege').checked,level:BP[$('#level').value]?$('#level').value:'normal'}},
+  newState(b){return Object.assign(b,{score:[0,0],bags:[0,0],hands:[[],[],[],[]],dealer:0,turn:-1})},
+  startGame(s){s.score=[0,0];s.bags=[0,0];delete s.gameWinner;
+    const d=deck(s),st=Math.floor(Math.random()*4),draws=[0,1,2,3].map(i=>({seat:(st+i)%4,card:d[i]}));
+    const val=c=>rankIdx(c)*10+{S:4,H:3,D:2,C:1}[suitOf(c)];
+    const dl=draws.reduce((a,b)=>val(b.card)>val(a.card)?b:a).seat;
+    Object.assign(s,{phase:'drawDealer',draws,dealer:dl,turn:-1,trick:[],bids:[null,null,null,null],nil:[0,0,0,0],looked:[true,true,true,true],taken:[0,0,0,0],broken:false,hands:[[],[],[],[]],result:null,lastTrick:null,tricksLog:[],played:[],voids:[[],[],[],[]],reneges:[],falseCalls:[]});
+    log(s,'Everyone draws a card. High card deals.');return s},
+  drawMs:s=>s.draws.length*450+2600,
+  afterDraw(s){deal(s);log(s,nm(s,s.dealer)+' drew the high card and deals');return s},
+  botPhases:['bid','play'],turnPhases:['bid','play'],bidPhases:['bid'],
+  dealPhase:'bid',freshDeal:s=>s.phase==='bid'&&!!s.bids&&s.bids.every(b=>b===null),
+  deal:{step:45,count:52,soundEvery:4,packets(order){const pk=[];for(let r=0;r<13;r++)order.forEach(s=>pk.push({s,n:1}));return pk}},
+  trickMs:2000,resultMs:4500,renegeResultMs:6000,
+  iWonHand:(s,m)=>s.result.teams[m%2].pts>=s.result.teams[1-m%2].pts,
+  lobbyRules:st=>`House rules: ${rulesText(st)}.`,
+  tableRules:st=>'House rules: '+rulesText(st),
+  onClick(b,d){if(d.bid){sendAct(d.bid==='nil'?{t:'bid',n:0,nil:1}:d.bid==='bnil'?{t:'bid',n:0,nil:2}:{t:'bid',n:+d.bid,nil:0});return true}
+    if(d.a==='look'){sendAct({t:'look'});return true}return false}};
+</script>
+<script src="/shared/table.js?v=20261215c"></script>
+<script>
 /* ---------- cards & rules ---------- */
 const SUITS=['S','H','C','D'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};
 const RANKS=['2','3','4','5','6','7','8','9','T','J','Q','K','A'];
@@ -395,172 +305,10 @@ function botPlay(s,seat,L,smart){
   if(suitOf(winners[0])==='S'&&led!=='S')return winners[0];
   return after.includes(part)?dumpLow(L):winners[winners.length-1]}
 
-/* ---------- state, hosting, relay sync (MQTT over secure websockets, no accounts) ---------- */
-const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
-const TOP='spades-table-v1/';
-let me=LS.cid||(LS.cid='c'+rnd()+rnd());saveLS();
-let clients=[],mode=null,code=null,S=null,pendingJoin=false,gotState=false,pingT=null,waitT=null;
-let tickSeq=-1,tickT=null,lockSeq=-1,lockAt=0;const seen=new Set(),known=new Map();
-const online=()=>mode==='host'||mode==='guest';
-const isHost=()=>!!S&&mode!=='guest'&&S.hostUid===me;
-const mySeat=()=>S?S.seats.findIndex(x=>x&&x.uid===me):-1;
-const myName=()=>(($('#nameA').value||$('#nameB').value||LS.name||'').trim().slice(0,16))||'Player';
-const connLine=m=>{const c=$('#conn');c.textContent=m||'';c.hidden=!m};
-const anyUp=()=>clients.some(c=>c.connected);
-const cleanId=u=>String(u||'').replace(/[^A-Za-z0-9]/g,'').slice(0,40);
-function netOpen(subs,onMsg){netClose();
-  clients=BROKERS.map(u=>{let c;try{c=mqtt.connect(u,{clientId:'sp_'+rnd()+rnd(),clean:true,reconnectPeriod:3000,connectTimeout:10000,keepalive:30})}catch(e){return null}
-    c.on('connect',()=>{c.subscribe(subs,{qos:1});status();if(mode==='guest')hello()});
-    c.on('message',(t,p)=>{let m;try{m=JSON.parse(p.toString())}catch(e){return}if(m&&typeof m==='object')onMsg(t,m)});
-    c.on('close',status);c.on('offline',status);c.on('error',()=>{});return c}).filter(Boolean)}
-function pub(topic,obj,retain){const s=obj===null?'':JSON.stringify(obj);for(const c of clients)try{c.publish(topic,s,{qos:1,retain:!!retain})}catch(e){}}
-function netClose(){for(const c of clients)try{c.end(true)}catch(e){}clients=[]}
-function status(){if(mode==='host'){if(!anyUp())return connLine('Connecting to the game relay…');
-    const now=Date.now(),names=S.seats.filter(p=>p&&p.type==='human'&&p.uid!==me&&now-(known.get(p.uid)||0)<60000).map(p=>p.name);
-    connLine(`You're hosting table ${S.code}. ${names.length?'Connected: '+names.join(', ')+'.':'No one else has connected yet.'} Keep this page open.`)}
-  else if(mode==='guest'){if(!anyUp())connLine('Connecting to the game relay…');else if(!gotState)connLine('Looking for table '+code+'…');else connLine('')}}
-function redact(s,uid){const c=clone(s),seat=c.seats.findIndex(p=>p&&p.uid===uid);c.hands=c.hands.map((h,i)=>i===seat?h:h.map(()=>'XX'));c.reneges=[];return c}
-const stTopic=uid=>TOP+code+'/s/'+uid;
-function sendState(uid){pub(stTopic(uid),{type:'state',s:redact(S,uid)},true)}
-function commit(ns){ns.seq=(S?S.seq:0)+1;S=ns;trackHand();render();
-  if(mode==='host'){for(const u of known.keys())sendState(u);LS.hostState=S;LS.hostKnown=[...known.keys()];saveLS();status()}
-  hostTick()}
-function hostTick(){if(!isHost()||tickSeq===S.seq)return;tickSeq=S.seq;if(replay&&['handEnd','gameEnd'].includes(S.phase))return;clearTimeout(tickT);const q=S.seq,ph=S.phase;
-  const later=(ms,f)=>{tickT=setTimeout(()=>{if(S&&S.seq===q&&isHost())f()},ms)};
-  if(ph==='drawDealer')later(S.draws.length*450+2600,()=>{const s=clone(S);deal(s);log(s,nm(s,s.dealer)+' drew the high card and deals');commit(s)});
-  else if(ph==='trickEnd')later(2000,()=>commit(botRenege(S,'trick')||advanceTrick(clone(S))));
-  else if(ph==='handEnd'){if(S.settings.renege&&!(S.result&&S.result.renege))later(1000,()=>{const ns=botRenege(S,'hand');if(ns)return commit(ns);tickT=setTimeout(()=>{if(S&&S.seq===q&&isHost())commit(finishHand(clone(S)))},3500)});
-    else later(S.result&&S.result.renege?6000:4500,()=>commit(finishHand(clone(S))))}
-  else if(['bid','play'].includes(ph)&&S.seats[S.turn]&&S.seats[S.turn].type==='bot')
-    later(650+Math.random()*550+(ph==='bid'&&S.bids.every(b=>b===null)?DEAL_MS:0),()=>{const ns=apply(S,S.turn,botAct(S,S.turn));if(ns)commit(ns)})}
-function handleJoin(s0,uid,name,pref){const s=clone(s0);name=String(name||'Player').slice(0,16);
-  const cur=s.seats.findIndex(x=>x&&x.uid===uid);
-  const ok=i=>i>=0&&i<4&&(s.phase==='lobby'?!s.seats[i]:!!s.seats[i]&&s.seats[i].type==='bot');
-  let tgt=-1;if(pref>=0&&ok(pref))tgt=pref;else if(cur<0){const f=[0,1,2,3].find(ok);tgt=f===undefined?-1:f}
-  if(tgt<0){if(cur>=0&&s.seats[cur].name!==name){s.seats[cur].name=name;return s}return null}
-  if(cur>=0){if(s.phase!=='lobby')return null;s.seats[cur]=null}
-  s.seats[tgt]={type:'human',uid,name};log(s,name+' sat down');return s}
-function handleLeave(s0,uid){const s=clone(s0),i=s.seats.findIndex(x=>x&&x.uid===uid);if(i<0)return null;
-  const n=s.seats[i].name;s.seats[i]=s.phase==='lobby'?null:{type:'bot',name:BOTS[i]};log(s,n+' left'+(s.phase==='lobby'?'':', and a computer took the seat'));return s}
-/* host side */
-function onHostMsg(t,m){if(!S||t!==TOP+code+'/act')return;const uid=cleanId(m.uid);if(!uid||uid===me)return;
-  const isNew=!known.has(uid);known.set(uid,Date.now());
-  if(m.type==='hello'){if(isNew||m.need)sendState(uid);status();return}
-  if(m.type!=='act'||!m.n||seen.has(m.n))return;seen.add(m.n);const a=m.a||{};let ns=null;
-  if(a.t==='join')ns=handleJoin(S,uid,a.name,Number(a.seat));else if(a.t==='leave')ns=handleLeave(S,uid);
-  else if(a.t==='renege'||a.t==='look')ns=apply(S,S.seats.findIndex(p=>p&&p.uid===uid),a);
-  else if(m.seq===S.seq)ns=apply(S,S.seats.findIndex(p=>p&&p.uid===uid),a);
-  if(ns)commit(ns);else sendState(uid)}
-function hostTable(s,isNew){if(typeof mqtt==='undefined'){toast("Couldn't load the connection library. Check your internet and reload.");return}
-  closeTable();mode='host';code=s.code;S=s;known.clear();
-  if(!isNew)for(const u of(LS.hostKnown||[]))known.set(cleanId(u),0);
-  LS.code=code;LS.role='host';LS.hostState=S;saveLS();render();
-  netOpen([TOP+code+'/act'],onHostMsg);status();hostTick();
-  pingT=setInterval(status,15000);
-  if(!isNew)setTimeout(()=>{for(const u of known.keys())sendState(u)},1500)}
-/* guest side */
-function hello(){pub(TOP+code+'/act',{type:'hello',uid:me,need:!gotState},false)}
-function joinTable(c){if(typeof mqtt==='undefined'){toast("Couldn't load the connection library. Check your internet and reload.");return}
-  closeTable();mode='guest';code=c;pendingJoin=true;gotState=false;LS.code=c;LS.role='guest';saveLS();render();
-  netOpen([stTopic(me)],(t,m)=>{if(m.type==='bye'){toast('The host closed the table.');return goHome()}
-    if(m.type!=='state'||!m.s||!Array.isArray(m.s.seats))return;
-    if(S&&m.s.seq<S.seq)return;lockSeq=-1;gotState=true;clearTimeout(waitT);S=m.s;render();status();
-    if(pendingJoin){pendingJoin=false;if(mySeat()<0)sendAct({t:'join',name:myName(),seat:-1})}});
-  status();pingT=setInterval(()=>{hello();status()},20000);
-  waitT=setTimeout(()=>{if(mode==='guest'&&!gotState)connLine(anyUp()?`Can't find table ${c} yet. Check the code, and make sure the host has the page open. Still trying…`:"Can't reach the game relay. Check your internet connection. Still trying…")},12000)}
-function sendAct(a){if(!S)return;
-  if(isHost()){let ns=null;if(a.t==='join')ns=handleJoin(S,me,a.name,a.seat);else if(a.t==='leave')ns=handleLeave(S,me);else ns=apply(S,mySeat(),a);if(ns)commit(ns);return}
-  if(mode!=='guest')return;if(!anyUp())toast('Reconnecting… your move will go through when the connection is back.');
-  lockSeq=S.seq;lockAt=Date.now();render();setTimeout(render,6100);
-  pub(TOP+code+'/act',{type:'act',uid:me,n:rnd()+rnd(),seq:S.seq,a},false)}
-function closeTable(){replay=null;realS=null;hist=null;lastHand=null;toolsHTMLCache='';coachHTMLCache='';coachNote=null;pendingRenege=null;clearTimeout(tickT);clearTimeout(waitT);clearInterval(pingT);
-  if(mode==='host'&&code)for(const u of known.keys()){pub(stTopic(u),{type:'bye'},false);pub(stTopic(u),null,true)}
-  const cs=clients;clients=[];setTimeout(()=>{for(const c of cs)try{c.end()}catch(e){}},400);
-  known.clear();S=null;tickSeq=-1;connLine('')}
-function goHome(){closeTable();mode=null;code=null;delete LS.code;delete LS.role;delete LS.hostState;delete LS.hostKnown;saveLS();render()}
-const genCode=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random()*24)]).join('');
-function settings(){return{target:+$('#target').value||500,loseAt:$('#loseAt').checked,nil:$('#nil').checked,blindNil:$('#blindNil').checked,firstLead:$('#firstLead').value==='2c'?'2c':'left',bags:$('#bags').checked,jokers:$('#jokers').checked,renege:$('#renege').checked,level:BP[$('#level').value]?$('#level').value:'normal'}}
-function remember(){LS.name=myName();saveLS()}
-function createTable(){remember();
-  hostTable({code:genCode(),hostUid:me,phase:'lobby',seq:1,settings:settings(),seats:[{type:'human',uid:me,name:myName()},null,null,null],score:[0,0],bags:[0,0],log:[],hands:[[],[],[],[]],dealer:0,turn:-1},true)}
-function joinFromForm(){remember();const c=$('#codeIn').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){toast('Enter the 4-letter table code.');return}joinTable(c)}
-function solo(){remember();closeTable();mode='local';code=null;
-  S={code:'',hostUid:me,phase:'lobby',seq:0,settings:settings(),seats:[{type:'human',uid:me,name:myName()},{type:'bot',name:BOTS[1]},{type:'bot',name:BOTS[2]},{type:'bot',name:BOTS[3]}],score:[0,0],bags:[0,0],log:[],hands:[[],[],[],[]],dealer:0,turn:-1};startGame()}
-function startGame(){const s=clone(S);s.seats=s.seats.map((p,i)=>p||{type:'bot',name:BOTS[i]});s.score=[0,0];s.bags=[0,0];s.hand=0;s.log=[];delete s.gameWinner;
-  const d=deck(s),st=Math.floor(Math.random()*4),draws=[0,1,2,3].map(i=>({seat:(st+i)%4,card:d[i]}));
-  const val=c=>rankIdx(c)*10+{S:4,H:3,D:2,C:1}[suitOf(c)];
-  const dl=draws.reduce((a,b)=>val(b.card)>val(a.card)?b:a).seat;
-  Object.assign(s,{phase:'drawDealer',draws,dealer:dl,turn:-1,trick:[],bids:[null,null,null,null],nil:[0,0,0,0],looked:[true,true,true,true],taken:[0,0,0,0],broken:false,hands:[[],[],[],[]],result:null,lastTrick:null,tricksLog:[],played:[],voids:[[],[],[],[]],reneges:[],falseCalls:[]});
-  log(s,'Everyone draws a card. High card deals.');commit(s)}
-const inviteLink=()=>location.href.split('#')[0]+'#'+(S?S.code:'');
 
-/* ---------- motion and sound ---------- */
-const DEAL_STEP=45,DEAL_MS=52*DEAL_STEP+700;
-const calm=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
-let soundOn=LS.sound!==false,AC=null,prevTrick=[],dealKey='',dealing=null,turnKey='',endKey='';
-function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}if(AC.state==='suspended')AC.resume().catch(()=>{});return AC}
-document.addEventListener('pointerdown',()=>{if(soundOn)audio()},{passive:true});
-function tone(f,t,d,v=.16){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.03)}
-function snd(kind){if(!soundOn||!AC||AC.state!=='running')return;const t=AC.currentTime;
-  try{if(kind==='deal'){const len=.22,buf=AC.createBuffer(1,Math.ceil(AC.sampleRate*len),AC.sampleRate),d=buf.getChannelData(0);
-      for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-      const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=buf;f.type='bandpass';f.Q.value=1.1;
-      f.frequency.setValueAtTime(500,t);f.frequency.exponentialRampToValueAtTime(1600,t+len*.8);
-      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.28,t+len*.35);g.gain.exponentialRampToValueAtTime(.001,t+len);
-      s.connect(f).connect(g).connect(AC.destination);s.start(t);s.stop(t+len)}
-    else if(kind==='card'){const len=.075,buf=AC.createBuffer(1,Math.ceil(AC.sampleRate*len),AC.sampleRate),d=buf.getChannelData(0);
-      for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
-      const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=buf;f.type='bandpass';f.frequency.value=1700;f.Q.value=.9;g.gain.value=.55;s.connect(f).connect(g).connect(AC.destination);s.start(t)}
-    else if(kind==='turn'){tone(660,t,.14);tone(880,t+.13,.22)}
-    else if(kind==='win'){tone(523,t,.14);tone(659,t+.11,.14);tone(784,t+.22,.32)}
-    else if(kind==='lose'){tone(392,t,.2,.13);tone(311,t+.18,.36,.13)}}catch(e){}}
-function center(r){return{x:r.left+r.width/2,y:r.top+r.height/2}}
-function seatBox(seat){const e=document.querySelector(`#felt [data-seat="${seat}"]`);return e?e.getBoundingClientRect():null}
-function flyFrom(el,from,delay=0){if(!from||calm()||!el.animate)return;const a=center(from),b=center(el.getBoundingClientRect());
-  el.animate([{transform:`translate(${a.x-b.x}px,${a.y-b.y}px) scale(.7) rotate(-10deg)`,opacity:.4},{transform:'none',opacity:1}],{duration:340,delay,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})}
-function flyBack(from,to,i){const L=$('#fly'),c=document.createElement('div');c.className='fcard';L.appendChild(c);
-  const a=center(from),b=center(to),w=34,hgt=48;c.style.left=(a.x-w/2)+'px';c.style.top=(a.y-hgt/2)+'px';
-  const an=c.animate([{transform:'translate(0,0) rotate(0)'},{transform:`translate(${b.x-a.x+(i-1)*8}px,${b.y-a.y}px) rotate(${(i-1)*8}deg)`}],{duration:300,easing:'cubic-bezier(.3,.7,.3,1)',fill:'forwards'});
-  an.onfinish=()=>c.remove();setTimeout(()=>c.remove(),900)}
-/* hides cards that have not "arrived" yet while a deal is animating; safe to call after any re-render */
-function applyDealMask(m){if(!dealing)return;const done=Date.now()>=dealing.until;
-  for(let s=0;s<4;s++){const n=done?99:dealing.got[s];
-    const els=s===m?[...document.querySelectorAll('#hand button.card')]:[...document.querySelectorAll(`#felt [data-seat="${s}"] .backs i`)];
-    els.forEach((e,i)=>{e.style.visibility=i<n?'':'hidden'})}
-  document.querySelectorAll('#felt .upc').forEach(e=>e.style.visibility=done?'':'hidden');
-  const mn=document.querySelector('#act .main');if(mn)mn.style.visibility=done?'':'hidden';
-  if(done)dealing=null}
-function startDeal(m){const d=S.dealer,order=[1,2,3,0].map(i=>(d+i)%4),pk=[];
-  for(let r=0;r<13;r++)order.forEach(s=>pk.push({s,n:1}));
-  dealing={until:Date.now()+DEAL_MS,got:[0,0,0,0]};applyDealMask(m);
-  pk.forEach((p,k)=>setTimeout(()=>{if(!dealing)return;const from=seatBox(d),to=p.s===m?$('#hand').getBoundingClientRect():seatBox(p.s);
-    if(from&&to)for(let j=0;j<p.n;j++)flyBack(from,to,1);if(k%4===0)snd('deal');
-    setTimeout(()=>{if(!dealing)return;dealing.got[p.s]+=p.n;applyDealMask(m)},300)},k*DEAL_STEP));
-  setTimeout(()=>{if(dealing){dealing.until=0;applyDealMask(m)}},DEAL_MS+50)}
-function afterRender(m,oldRects,myTurn){
-  /* new deal */
-  const dk=S.code+'|'+S.hand+'|'+S.dealer;
-  if(S.phase==='bid'&&S.bids.every(b=>b===null)&&dk!==dealKey){dealKey=dk;if(!calm())startDeal(m)}
-  else applyDealMask(m);
-  if(S.phase!=='bid')dealing=null;
-  /* cards played to the trick */
-  const k=p=>p.seat+':'+p.card,cur=['play','trickEnd'].includes(S.phase)?S.trick:[];
-  const fresh=cur.filter(p=>!prevTrick.includes(k(p)));prevTrick=cur.map(k);
-  fresh.forEach((p,i)=>{const el=document.querySelector(`#felt [data-tc="${p.seat}"] .card`);if(!el)return;
-    flyFrom(el,p.seat===m&&oldRects[p.card]?oldRects[p.card]:seatBox(p.seat),i*120);setTimeout(()=>snd('card'),i*120)});
-  /* your turn */
-  const tk=S.hand+'|'+S.phase+'|'+S.turn+'|'+(S.trick||[]).length;
-  if(myTurn&&tk!==turnKey&&['bid','play'].includes(S.phase))setTimeout(()=>snd('turn'),fresh.length?350:(dealing?DEAL_MS:0));
-  turnKey=myTurn?tk:'';
-  /* end of a hand */
-  if(S.result&&(S.phase==='handEnd'||S.phase==='gameEnd')&&m>=0){const T=S.result.teams,ek=S.hand+'|'+T[0].pts+'|'+T[1].pts+'|'+S.phase;
-    if(ek!==endKey){endKey=ek;snd(T[m%2].pts>=T[1-m%2].pts?'win':'lose')}}}
-function setSound(on){soundOn=on;LS.sound=on;saveLS();if(on){audio();setTimeout(()=>snd('turn'),60)}const b=$('#snd');if(b){b.setAttribute('aria-pressed',on);b.querySelector('span').textContent=on?'Sound on':'Sound off'}}
 /* ---------- rendering ---------- */
 const face=c=>isJoker(c)?`<b>★<small>${c==='XB'?'B':'L'}</small></b><i>${c==='XB'?'Big':'Little'}</i><span class="c2">★</span>`:`<b>${rk(c)}<small>${SYM[c[1]]}</small></b><i>${SYM[c[1]]}</i><span class="c2">${rk(c)}</span>`;
 const cardHTML=(c,extra='')=>`<span class="card ${isRed(c)?'red':''} ${isJoker(c)?'joker':''} ${extra}">${face(c)}</span>`;
-const view=()=>{const m=mySeat();return m>=0?m:0};
-const teamName=t=>{const m=mySeat();if(m>=0)return t===m%2?'Your team':'Opponents';return nm(S,t)+' & '+nm(S,t+2)};
 const fmt=n=>(n>0?'+':n<0?'−':'')+Math.abs(n);
 function rulesText(st){const r=[`playing to ${st.target}`];
   if(st.loseAt)r.push('a team at −200 loses');r.push(st.nil?(st.blindNil?'Nil and Blind Nil allowed':'Nil allowed'):'no Nil');
@@ -571,14 +319,6 @@ function fitHand(){const H=$('#hand'),cs=H.querySelectorAll('button.card');if(!c
   const W=H.clientWidth-8,w=cs[0].getBoundingClientRect().width,n=cs.length;
   H.style.setProperty('--ov',(n>1?Math.min(4,(W-n*w)/(n-1)):0).toFixed(1)+'px')}
 try{new ResizeObserver(()=>fitHand()).observe(document.querySelector('#hand'))}catch(e){addEventListener('resize',fitHand)}
-function render(){const v=!S?'home':S.phase==='lobby'?'lobby':'game';
-  for(const id of['home','lobby','game'])$('#'+id).hidden=id!==v;
-  if(v==='lobby')renderLobby();else if(v==='game')renderGame()}
-function renderLobby(){const m=mySeat();$('#lcode').textContent=S.code;
-  const t=rulesText(S.settings);$('#lsettings').textContent=`House rules: ${t}. ${(LEVELS[S.settings.level]||'Normal')} computer players. Seats 1 and 3 are partners, and so are seats 2 and 4. Send friends the code or the invite link.`;
-  $('#lseats').innerHTML=[0,1,2,3].map(i=>{const p=S.seats[i];
-    return `<div class="lseat" style="grid-area:s${i}"><small>Seat ${i+1} · Team ${i%2+1}</small><strong>${p?esc(p.name)+(p.uid===me?' (you)':''):'Open'}</strong><em>${p?(p.uid===S.hostUid?'Host':'Ready'):'A computer plays here if no one sits'}</em>${!p?`<button data-sit="${i}">Sit here</button>`:''}</div>`}).join('')+'<div class="mid">Partners sit<br>across</div>';
-  $('#lact').innerHTML=(isHost()?'<button class="ghost" data-a="copy">Copy invite link</button>':'')+(isHost()?`<p>When everyone's seated, start the game. Computer players will take the open seats.</p><button data-a="start">Start game</button>`:m>=0?'<p>Waiting for the host to start the game…</p>':'<p>Choose an open seat to join.</p>')}
 function seatHTML(seat,area){const p=S.seats[seat];if(!p)return'';const tags=[];
   if(seat===S.dealer&&S.phase!=='drawDealer')tags.push(['Dealer','']);
   if(S.bids&&S.bids[seat]!==null&&S.bids[seat]!==undefined&&S.phase!=='drawDealer'){const bt=bidText(S,seat);tags.push([S.phase==='bid'?bt:bt+' · took '+S.taken[seat],S.nil[seat]?'nil':'bid'])}
@@ -632,9 +372,8 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;const oldRects={};docume
   fitHand();
   afterRender(m,oldRects,myTurn);
   renderCoach(m,myTurn);renderTools();
-  $('#tbl').innerHTML=`<div><span>House rules: ${esc(rulesText(S.settings))}</span></div>`+(online()?`<div><span>Table code <b>${esc(S.code)}</b></span><span class="muted">${isHost()?'You are hosting':'Hosted by '+esc((S.seats.find(p=>p&&p.uid===S.hostUid)||{name:'someone'}).name)}</span></div>`:'<div><span>Practice game on this device</span></div>')+
-    S.seats.map((p,i)=>`<div><span>Seat ${i+1} (team ${i%2+1}): ${esc(p?p.name:'—')}${p&&p.type==='bot'?' · computer':''}${p&&p.uid===me?' · you':''}</span>${isHost()&&online()&&p&&p.type==='human'&&p.uid!==me?`<button class="ghost" data-bot="${i}">Swap in a computer</button>`:''}</div>`).join('')+
-    `<div class="row"><button class="ghost" data-a="leave">Leave table</button></div>`}
+  renderTableInfo()}
+
 
 /* ---------- coaching for Spades ---------- */
 const G={
@@ -687,78 +426,8 @@ const G={
     'Setting the other team costs them 10 points per trick they bid, which is often worth more than a few of your own bags.',
     'Keep track of the high spades. Once the Ace and King are gone, your Queen may be the boss.']};
 
-/* ---------- training mode and replay (shared by every game; game rules come from G) ---------- */
-let coachOn=LS.coach===true,coachNote=null,hintKey='',lastAdvice=null,pendingRenege=null,coachHTMLCache='';
-let hist=null,lastHand=null,replay=null,realS=null,replayPick=0,toolsHTMLCache='';
-const turnKeyNow=()=>S.hand+'|'+S.phase+'|'+S.turn+'|'+(S.trick||[]).length+'|'+G.trickNo(S);
-function setCoach(on){coachOn=on;LS.coach=on;saveLS();coachNote=null;const b=$('#coachBtn');if(b){b.setAttribute('aria-pressed',on);b.querySelector('span').textContent=on?'Training on':'Training'}if(S)render()}
-function coachPick(m){const s=clone(S);s.settings.level='hard';try{const a=botAct(s,m);return a}catch(e){return null}}
-function trackHand(){if(mode!=='local'||replay||!S||!S.hand)return;
-  const k=G.snapKey(S);
-  if(k&&k.start&&(!hist||hist.hand!==S.hand))hist={hand:S.hand,snaps:[]};
-  if(!hist||hist.hand!==S.hand)return;
-  if(k&&!hist.snaps.some(x=>x.label===k.label))hist.snaps.push({label:k.label,s:clone(S)});
-  if(S.result&&['handEnd','gameEnd'].includes(S.phase)&&hist.snaps.length){lastHand={hand:S.hand,snaps:hist.snaps,outcome:G.outcome(S)};if(replayPick>=hist.snaps.length)replayPick=0}}
-function startReplay(i){if(!lastHand||!lastHand.snaps[i]||mode!=='local')return;const snap=lastHand.snaps[i];
-  if(!replay)realS=clone(S);clearTimeout(tickT);tickSeq=-1;
-  replay={hand:lastHand.hand,label:snap.label,orig:lastHand.outcome,pick:i};
-  S=clone(snap.s);S.seq=(realS.seq||0)+1;dealKey='';prevTrick=[];coachNote=null;hintKey='';render();hostTick()}
-function endReplay(){if(!replay)return;clearTimeout(tickT);S=realS;realS=null;replay=null;tickSeq=-1;coachNote=null;hintKey='';
-  dealKey=S.code+'|'+S.hand+'|'+S.dealer;prevTrick=['play','trickEnd'].includes(S.phase)?(S.trick||[]).map(p=>p.seat+':'+p.card):[];render();hostTick()}
-function replayDoneHTML(){return `<p>Replay finished. This time: ${esc(G.outcome(S))}. Originally: ${esc(replay.orig)}.</p><button data-a="replayAgain">Replay again</button><button class="ghost" data-a="replayBack">Back to the game</button>`}
-function renderTools(){const T=$('#tools');if(!T)return;let html='';
-  if(mode==='local'){
-    if(replay)html=`<p><b>Replay:</b> hand ${replay.hand} from ${esc(replay.label)}. Your real game is paused, and nothing here counts.</p><button class="ghost" data-a="replayBack">Back to the game</button>`;
-    else if(lastHand)html=`<label>Replay hand ${lastHand.hand} from <select id="replayFrom">${lastHand.snaps.map((x,i)=>`<option value="${i}" ${i===replayPick?'selected':''}>${esc(x.label)}</option>`).join('')}</select></label><button class="ghost" data-a="replay">Replay</button><small class="muted">Try different choices with the same cards. Your real game waits while you do.</small>`;
-    else html='<small class="muted">When a hand finishes, you can replay it here with the same cards and try different choices.</small>'}
-  T.hidden=!html;T.classList.toggle('on',!!replay);if(html!==toolsHTMLCache){toolsHTMLCache=html;T.innerHTML=html}}
-function evalMyPlay(m){/* compare the card you just played with what the coach would have played */
-  if(!lastAdvice||lastAdvice.hand!==S.hand||lastAdvice.done)return;
-  const n=G.trickNo(S),pool=(S.trick||[]).map(p=>({p,n})).concat(S.lastTrick?S.lastTrick.cards.map(p=>({p,n:n-1})):[]),hit=pool.find(x=>x.p.seat===m&&x.n===lastAdvice.trickNo),mine=hit&&hit.p;
-  if(!mine)return;lastAdvice.done=true;const extra=G.mistake(lastAdvice,mine.card,m);
-  if(mine.card===lastAdvice.card)coachNote={key:lastAdvice.key,html:`<b>Good play.</b> ${G.cardName(mine.card)} is what the coach would play too.${extra?' '+extra:''}`};
-  else coachNote={key:lastAdvice.key,html:`${extra?extra+' ':''}You played ${G.cardName(mine.card)}. The coach would have played <b>${G.cardName(lastAdvice.card)}</b>: ${esc(lastAdvice.reason)}`}}
-function renderCoach(m,myTurn){const C=$('#coach');if(!C)return;
-  if(!coachOn||m<0||!S||S.phase==='drawDealer'){C.hidden=true;if(coachHTMLCache){coachHTMLCache='';C.innerHTML=''}return}
-  evalMyPlay(m);
-  const tk=turnKeyNow();let adv='';
-  if(pendingRenege&&pendingRenege.key===tk)adv=`<b>Careful:</b> ${pendingRenege.text} Tap the card again if you want to play it anyway.`;
-  else if(myTurn&&['bid','bid1','bid2'].includes(S.phase))adv=G.bidAdvice(m);
-  else if(myTurn&&['play','discard'].includes(S.phase)){const a=coachPick(m);
-    if(a&&a.card){if(!lastAdvice||lastAdvice.key!==tk)lastAdvice={key:tk,hand:S.hand,card:a.card,reason:G.reason(S,m,a.card),trick:clone(S.trick||[]),trickNo:G.trickNo(S),phase:S.phase,done:S.phase==='discard'};
-      adv=hintKey===tk?`<b>Hint:</b> ${S.phase==='discard'?'discard':'play'} ${G.cardName(a.card)}. ${esc(lastAdvice.reason)}`:`<button class="ghost sm" data-a="hint">Show a hint</button><span class="muted">${coachNote&&coachNote.html?'':'Think it through, then check the coach if you want.'}</span>`}}
-  const note=coachNote&&!(myTurn&&['bid','bid1','bid2'].includes(S.phase))?`<p class="note">${coachNote.html}</p>`:'';
-  if(!adv&&!note)adv=`<b>Tip:</b> ${esc(G.tips[(S.hand*3+G.trickNo(S))%G.tips.length])}`;
-  const html=`<div class="lad">${G.ladder(m)}</div>${note}${adv?`<p class="adv">${adv}</p>`:''}`;
-  C.hidden=false;if(html!==coachHTMLCache){coachHTMLCache=html;C.innerHTML=html}
-  if(hintKey===tk&&lastAdvice&&lastAdvice.key===tk){const b=document.querySelector(`#hand [data-card="${lastAdvice.card}"]`);if(b)b.classList.add('hint')}}
-/* training mode warns before a renege instead of letting you get caught */
-function renegeCheck(card){if(!coachOn||!S||S.phase!=='play')return true;const m=mySeat();if(m<0||S.turn!==m||G.isLegal(S,m,card))return true;
-  const tk=turnKeyNow();if(pendingRenege&&pendingRenege.key===tk&&pendingRenege.card===card){pendingRenege=null;return true}
-  pendingRenege={key:tk,card,text:G.renegeText(S,m,card)};render();return false}
 
-/* ---------- events ---------- */
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
-  if(b.id==='snd')return setSound(!soundOn);if(b.id==='coachBtn')return setCoach(!coachOn);if(b.id==='create')return createTable();if(b.id==='solo')return solo();if(b.id==='join')return joinFromForm();
-  if(d.sit)return sendAct({t:'join',name:myName(),seat:+d.sit});
-  if(d.card&&!renegeCheck(d.card))return;
-  if(d.card)return sendAct({t:'play',card:d.card});
-  if(d.bid)return sendAct(d.bid==='nil'?{t:'bid',n:0,nil:1}:d.bid==='bnil'?{t:'bid',n:0,nil:2}:{t:'bid',n:+d.bid,nil:0});
-  if(d.bot){const p=S.seats[+d.bot];if(p){const ns=handleLeave(S,p.uid);if(ns)commit(ns)}return}
-  switch(d.a){case'look':return sendAct({t:'look'});case'renege':return sendAct({t:'renege'});case'hint':hintKey=turnKeyNow();return render();case'replay':return startReplay(replayPick);case'replayAgain':return startReplay(replay?replay.pick:0);case'replayBack':return endReplay();
-    case'start':return startGame();case'again':return startGame();case'takeSeat':return sendAct({t:'join',name:myName(),seat:-1});
-    case'copy':{const l=inviteLink();if(navigator.clipboard)navigator.clipboard.writeText(l).then(()=>toast('Invite link copied'),()=>toast(l));else toast(l);return}
-    case'leave':{if(mode==='guest'&&mySeat()>=0)pub(TOP+code+'/act',{type:'act',uid:me,n:rnd()+rnd(),seq:S.seq,a:{t:'leave'}},false);return goHome()}}});
-$('#codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinFromForm()});
-$('#nameA').value=$('#nameB').value=LS.name||'';setSound(soundOn);setCoach(coachOn);
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='replayFrom')replayPick=+e.target.value});
-$('#fan').innerHTML=['TS','JS','AS','QS','KS'].map((c,i)=>cardHTML(c).replace('class="card','style="transform:translateX(-50%) rotate('+(i-2)*13+'deg)" class="card')).join('');
-{const h=(location.hash||'').slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(h))$('#codeIn').value=h}
-const ready=typeof mqtt!=='undefined';$('#create').disabled=$('#join').disabled=!ready;
-$('#net').textContent=ready?'No accounts needed. Players connect through a free public relay, and the host\'s device runs the game.':'The connection library did not load, so online tables are off. Check your internet and reload. Solo practice still works.';
-render();
-if(ready&&LS.code){if(LS.role==='host'&&LS.hostState&&LS.hostState.phase!=='gameEnd')hostTable(LS.hostState,false);else if(LS.role==='guest')joinTable(LS.code)}
-}
+startTable();
 </script>
 </body>
 </html>
