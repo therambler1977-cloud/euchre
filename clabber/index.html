@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<link rel="stylesheet" href="/shared/table.css?v=20261215d">
+<link rel="stylesheet" href="/shared/table.css?v=20261218b">
 <style>
 /* Clabber keeps its own teal table; everything else comes from the shared table styles */
 :root{--bg:light-dark(#e8eeee,#0a1719);--ink:light-dark(#122326,#e6eff0);--felt:#1b6070;--felt2:#11434f;--mut:light-dark(#4d6266,#9fb3b6);--pan:light-dark(#ffffff,#12262a);--line:light-dark(#cdd9da,#23403f)}
@@ -21,7 +21,7 @@ label>input:not([type=checkbox]),label>select{width:100%;max-width:100%}
 .meld:empty{display:none}
 .cchip{font-family:Alegreya,serif;font-weight:800;background:var(--card);color:var(--blk);border:1px solid #d8d3c4;border-radius:5px;padding:0 4px;margin-right:2px;white-space:nowrap}.cchip.red{color:var(--red)}
 .rules p,.rules li{max-width:70ch}.rules table{border-collapse:collapse;font-size:15px}.rules td,.rules th{padding:2px 12px 2px 0;text-align:left}
-@media(max-width:600px){.felt.res{grid-template-areas:". t ." "c c c" ". b ."}.felt.res .seat-l,.felt.res .seat-r{display:none}}
+@media(max-width:600px){.meld{margin:6px 0 0;padding:6px 10px;font-size:13px;gap:2px}.felt.res{grid-template-areas:". t ." "c c c" ". b ."}.felt.res .seat-l,.felt.res .seat-r{display:none}}
 </style>
 </head>
 <body>
@@ -125,7 +125,7 @@ const GAME={id:'clabber',storeKey:'clabber-table',topic:'clabber-table-v1/',clie
     if(d.a==='play'){sendAct({t:'play'});return true}if(d.a==='pass'){sendAct({t:'pass'});return true}
     if(d.a==='next'){if(isHost()&&S.phase==='handEnd')commit(finishHand(clone(S)));return true}return false}};
 </script>
-<script src="/shared/table.js?v=20261215d"></script>
+<script src="/shared/table.js?v=20261218b"></script>
 <script>
 /* ---------- cards & rules ---------- */
 const SUITS=['S','H','D','C'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};
@@ -371,6 +371,9 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;const oldRects={};docume
   renderTableInfo()}
 
 
+/* Odds measured in about 450,000 practice hands played out by Hard computer players: for each coach rating,
+   the percent of times the team that made trump made it instead of going set. Smoothed so odds never drop as the rating rises. */
+const CODDS={"r1":{"x":[-1,-0.5,0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5],"make":[8.5,15.7,19.8,22.5,25.3,28.8,32.1,36.5,41.2,45.3,51.5,57.9,64.5,69.7,78.2,83.2,88,92.9,94.5,96.5,97.9,98.7,99.4,99.7]},"r2":{"x":[2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11],"make":[32.6,34.5,41.7,45.1,53,56.2,63.3,68.7,77.1,84.8,87.7,93.5,95.4,97.8,98.7,98.8,99.3,99.5,99.7]}};
 /* ---------- coaching for Clabber ---------- */
 const LEGEND='<span class="lk"><i class="mine"></i>in your hand <i class="gone"></i>already played</span>';
 function bidRating(m,T){const h=S.hands[m],P=BP.hard;let v=strength(h,T);
@@ -386,15 +389,21 @@ const G={
     if(!T)return '<span class="lt">The trump ladder appears once a suit is named.</span>';
     const L=['J','9','A','T','K','Q'].map(r=>r+T),gone=new Set(S.played||[]),mine=new Set(S.hands[m]||[]);
     return `<span class="lt">${S.trump?'Trump, highest to lowest':'If '+NAME[T]+' become trump'}</span>`+L.map(c=>`<span class="chip ${isRed(c)?'red':''} ${gone.has(c)?'gone':''} ${mine.has(c)?'mine':''}">${rk(c)}${SYM[c[1]]}<small>${TPTS[c[0]]} pts</small></span>`).join('')+LEGEND},
-  bidAdvice(m){const a=coachPick(m),h=S.hands[m];if(!a)return'';
+  bidAdvice(m){const h=S.hands[m],CALL=67;
+    const pc=p=>p>=98.5?'almost every time':p<1.5?'almost never':'about '+Math.round(p)+'% of the time';
+    const at=(t,x)=>{const X=t.x,Y=t.make;if(x<=X[0])return Y[0];if(x>=X[X.length-1])return Y[Y.length-1];let i=1;while(X[i]<x)i++;const f=(x-X[i-1])/(X[i]-X[i-1]);return Y[i-1]+f*(Y[i]-Y[i-1])};
     const meldNote=T=>{const ms=bestMelds(h,T);return ms.length?` That counts your meld: ${ms.map(x=>x.name.replace(/ \(.*/,'').toLowerCase()+' ('+x.pts+')').join(', ')}.`:''};
+    const why=' Going set wipes out your team\'s points for the hand, so the coach plays it at about 2 in 3 (67%) or better.';
     if(S.phase==='bid1'){const U=S.upcard[1];
       if(!h.some(c=>c[1]===U))return `<b>Coach:</b> pass. You don't hold any ${NAME[U]}, so you can't play it.`;
-      const v=bidRating(m,U),base=`With ${NAME[U]} as trump, your hand rates about <b>${v.toFixed(1)}</b>. About 5.3 or more is usually worth playing.`+meldNote(U);
-      return a.t==='play'?`<b>Coach:</b> play it. ${base}`:`<b>Coach:</b> pass. ${base}`}
+      const mk=at(CODDS.r1,bidRating(m,U));
+      if(mk>=CALL)return `<b>Coach:</b> play it. In practice games, hands like yours with ${NAME[U]} as trump make it ${pc(mk)}${100-mk>=1.5?' and go set '+pc(100-mk):''}.`+meldNote(U);
+      return `<b>Coach:</b> pass. If you played it, hands like yours would make it ${pc(mk)} and go set ${pc(100-mk)}.`+why}
     if(S.phase==='bid2'){let best=null;for(const su of SUITS){if(su===S.turnedDown||!h.some(c=>c[1]===su))continue;const v=strength(h,su);if(!best||v>best.v)best={v,su}}
-      if(a.t==='call')return `<b>Coach:</b> play ${NAME[a.suit]}. It rates about <b>${strength(h,a.suit).toFixed(1)}</b> as trump.`+meldNote(a.suit);
-      return `<b>Coach:</b> pass.${best?` Your best suit, ${NAME[best.su]}, only rates about <b>${best.v.toFixed(1)}</b>. Going set means your team scores nothing for the hand.`:''}`}
+      if(!best)return '<b>Coach:</b> pass. You don\'t hold any of the suits you could name.';
+      const mk=at(CODDS.r2,best.v);
+      if(mk>=CALL)return `<b>Coach:</b> play ${NAME[best.su]}. In practice games, hands like yours make it ${pc(mk)}${100-mk>=1.5?' and go set '+pc(100-mk):''}.`+meldNote(best.su);
+      return `<b>Coach:</b> pass. Your best suit, ${NAME[best.su]}, would make it ${pc(mk)} and go set ${pc(100-mk)}.`+why}
     return''},
   reason(s,m,card){const T=s.trump,part=(m+2)%4;
     if(!s.trick.length){if(card[1]===T)return 'Leading your top trump pulls trump out of the other team\'s hands.';

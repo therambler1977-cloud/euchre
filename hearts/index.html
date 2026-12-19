@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<link rel="stylesheet" href="/shared/table.css?v=20261215d">
+<link rel="stylesheet" href="/shared/table.css?v=20261218b">
 <style>
 
 /* spades */
@@ -41,7 +41,7 @@ details.hr{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px
 .hand button.card.out{opacity:.45;transform:translateY(-6px)}
 .rt{border-collapse:collapse;margin:4px auto 8px;font-size:15px;min-width:min(260px,100%)}.rt th,.rt td{padding:3px 10px;text-align:right}.rt th:first-child,.rt td:first-child{text-align:left}
 .rt th{font-size:12px;font-weight:500;opacity:.8}.rt tr.lo td{font-weight:800;color:var(--brass)}
-@media(max-width:600px){.sc4 b{font-size:24px}.sc4 span{font-size:13px}.sc4.lead span::after{content:""}.top4 .info{font-size:13px}}
+@media(max-width:600px){#game>.top4{grid-template-columns:repeat(4,minmax(0,1fr))!important}#game>.top4 .sc4{background:none}#game>.top4 .sc4 b{font-size:17px}#game>.top4 .sc4 span{font-size:11px}#game>.top4 .sc4 small{display:none}#game>.top4 .info{font-size:11px}#game>.fw>.felt{padding-top:64px}.top4{gap:2px}.sc4{padding:2px 1px}.sc4 b{font-size:21px}.sc4 span{font-size:12px}.sc4 small{font-size:10px;line-height:1.15}.sc4.lead span::after{content:""}.top4 .info{font-size:12px}.top4 .info .muted{display:none}}
 </style>
 </head>
 <body>
@@ -147,7 +147,7 @@ const GAME={id:'hearts',storeKey:'hearts-table',topic:'hearts-table-v1/',clientP
     render();return null},
   onClick(b,d){if(d.a==='passGo'){if(passSel.size===3){const cs=[...passSel];passSel=new Set();sendAct({t:'pass',cards:cs})}return true}return false}};
 </script>
-<script src="/shared/table.js?v=20261215d"></script>
+<script src="/shared/table.js?v=20261218b"></script>
 <script>
 /* ---------- cards & rules ---------- */
 const SUITS=['C','D','S','H'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};

@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<link rel="stylesheet" href="/shared/table.css?v=20261215d">
+<link rel="stylesheet" href="/shared/table.css?v=20261218b">
 <style>
 /* Euchre uses only the shared table styles */
 </style>
@@ -108,7 +108,7 @@ const GAME={id:'euchre',storeKey:'euchre-table',topic:'euchre-table-v2/',clientP
     if(d.a==='order'){sendAct({t:'order',alone:false});return true}if(d.a==='alone'){sendAct({t:'order',alone:true});return true}
     if(d.a==='pass'){sendAct({t:'pass'});return true}return false}};
 </script>
-<script src="/shared/table.js?v=20261215d"></script>
+<script src="/shared/table.js?v=20261218b"></script>
 <script>
 /* ---------- cards & rules ---------- */
 const SUITS=['S','H','D','C'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};
@@ -325,6 +325,9 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;const oldRects={};docume
   renderTableInfo()}
 
 
+/* Calling odds measured in about 630,000 practice hands played out by Hard computer players: for each coach score,
+   the percent of calls that made it (3+ tricks) and that took all 5 tricks. Smoothed so odds never drop as the score rises. */
+const ODDS={"r1":{"x":[-2.5,-2,-1.5,-1,-0.5,0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5],"make":[4.5,5.4,9.2,9.2,12.8,14.1,15.5,18.3,22.5,26.1,33.3,36.9,44.2,49.7,56,63.1,70.7,77.7,83.2,88.8,93.1,96.4,98.5,99.5,99.9,99.9,100],"march":[0,0,0.7,0.7,1.2,1.2,1.4,1.8,2.5,2.8,4.2,4.4,5.8,7,8,9.8,12.5,15.2,18.5,22.9,29.1,34.8,42.1,51.8,60.2,66.1,82.4]},"r2":{"x":[1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5],"make":[23,30,31.2,35.5,40,47.2,53.5,60.9,67.9,74.9,81.1,87.8,93.8,97.1,99.2,99.9,99.9,100,100],"march":[3.3,3.3,3.4,3.5,4,5.2,6.1,8.2,10.6,13.3,16.5,21,25.8,33.5,40.8,49.4,53.6,60,85.3]},"alone":{"x":[7,7.5,8,8.5,9,9.5,10,10.5],"make":[73.3,79.4,88.3,94.8,98.1,99.3,99.9,100],"march":[8,12.1,17.4,25.1,36.6,44.6,55.7,74.6]}};
 /* ---------- coaching for Euchre ---------- */
 const G={
   trickNo:s=>(s.tricks?s.tricks[0]+s.tricks[1]:0)+1,
@@ -338,17 +341,25 @@ const G={
     const L=['J'+T,'J'+MATE[T],'A'+T,'K'+T,'Q'+T,'T'+T,'9'+T],gone=new Set(S.played||[]),mine=new Set(S.hands[m]||[]);
     return `<span class="lt">${S.trump?'Trump, highest to lowest':'If '+NAME[T]+' become trump'}</span>`+L.map((c,i)=>`<span class="chip ${isRed(c)?'red':''} ${gone.has(c)?'gone':''} ${mine.has(c)?'mine':''}">${rk(c)}${SYM[c[1]]}${i<2?`<small>${i?'left bower':'right bower'}</small>`:''}</span>`).join('')+
       `<span class="lk"><i class="mine"></i>in your hand <i class="gone"></i>already played</span>`},
-  bidAdvice(m){const a=coachPick(m);if(!a)return'';const h=S.hands[m];
+  bidAdvice(m){const h=S.hands[m],CALL=75;
+    const pc=p=>p>=98.5?'almost every time':p<1.5?'almost never':'about '+Math.round(p)+'% of the time';
+    const at=(t,k,x)=>{const X=t.x,Y=t[k];if(x<=X[0])return Y[0];if(x>=X[X.length-1])return Y[Y.length-1];let i=1;while(X[i]<x)i++;const f=(x-X[i-1])/(X[i]-X[i-1]);return Y[i-1]+f*(Y[i]-Y[i-1])};
+    /* expected points: playing with your partner vs going alone (a euchre costs 2 either way) */
+    const evTeam=(t,x)=>{const mk=at(t,'make',x),mr=at(t,'march',x);return(2*mr+(mk-mr)-2*(100-mk))/100};
+    const alone=(t,x)=>{if(x<7)return null;const mk=at(ODDS.alone,'make',x),mr=at(ODDS.alone,'march',x),ev=(4*mr+(mk-mr)-2*(100-mk))/100;return ev>evTeam(t,x)?{mr}:null};
+    const callText=(verb,suitName,t,x,extra)=>{const mk=at(t,'make',x),eu=100-mk,al=alone(t,x);
+      return `<b>Coach:</b> ${verb}${al?' and go alone':''}. In practice games, hands like yours with ${suitName} as trump make it ${pc(mk)}${eu>=1.5?' and get euchred '+pc(eu):''}.`+(al?` Going alone, they take all 5 tricks ${pc(al.mr)} for 4 points, which beats playing with your partner.`:'')+(extra||'')};
     if(S.phase==='bid1'){const U=S.upcard[1],dl=m===S.dealer;let r;
       if(dl){const h6=h.concat([S.upcard]);const d=pickDiscard(h6,U);r=strength(h6.filter(c=>c!==d),U)}
       else{r=strength(h,U);r.s+=((m+2)%4===S.dealer?.8:-.8)*tv(S.upcard,U)}
-      const score=`With ${NAME[U]} as trump, your hand scores about <b>${r.s.toFixed(1)}</b> with ${r.tc} trump${r.tc===1?'':'s'}${dl?' after you pick up and discard':''}. About 6 or more is usually worth calling.`;
-      if(a.t==='order')return `<b>Coach:</b> ${dl?'pick it up':'order it up'}${a.alone?' and go alone':''}. ${score}`+(a.alone?' A hand this strong can take all 5 tricks by itself for 4 points.':'');
-      return `<b>Coach:</b> pass. ${score}`+((m+2)%4===S.dealer?'':(S.dealer%2!==m%2&&tv(S.upcard,U)>=2?' Ordering it up would also hand the opponents a strong trump.':''))}
+      const mk=at(ODDS.r1,'make',r.s);
+      if(mk>=CALL)return callText(dl?'pick it up':'order it up',NAME[U],ODDS.r1,r.s);
+      const oppStrong=!dl&&S.dealer%2!==m%2&&tv(S.upcard,U)>=2;
+      return `<b>Coach:</b> pass. If you ${dl?'picked it up':'ordered it up'}, hands like yours would make it ${pc(mk)} and get euchred ${pc(100-mk)}. A euchre costs 2 points, so the coach calls at about 75% or better.`+(oppStrong?' Those odds already count the strong card you\'d be handing the dealer.':'')}
     if(S.phase==='bid2'){let best=null;for(const su of SUITS){if(su===S.turnedDown)continue;const r=strength(h,su);if(!best||r.s>best.s)best={...r,su}}
-      const stuck=m===S.dealer&&S.settings.stick;
-      if(a.t==='call')return `<b>Coach:</b> call ${NAME[a.suit]}${a.alone?' and go alone':''}. Your best suit scores about <b>${best.s.toFixed(1)}</b> with ${best.tc} trump${best.tc===1?'':'s'}.`+(a.suit===MATE[S.turnedDown]?' It\'s also "next," the same color as the turned-down card, so the left bower is likely out there for you.':'')+(stuck?' As the stuck dealer, you have to pick something anyway.':'');
-      return `<b>Coach:</b> pass. Your best suit, ${NAME[best.su]}, only scores about <b>${best.s.toFixed(1)}</b>. Calling a weak suit is the fastest way to get euchred.`}
+      const stuck=m===S.dealer&&S.settings.stick,mk=at(ODDS.r2,'make',best.s),nx=best.su===MATE[S.turnedDown]?' It\'s also "next," the suit the same color as the turned-down card.':'';
+      if(mk>=CALL||stuck)return callText('call '+NAME[best.su],NAME[best.su],ODDS.r2,best.s,(nx)+(stuck&&mk<CALL?' The odds aren\'t great, but as the stuck dealer you have to name something, and this is your best suit.':''));
+      return `<b>Coach:</b> pass. Your best suit, ${NAME[best.su]}, would make it ${pc(mk)} and get euchred ${pc(100-mk)}. The coach calls at about 75% or better.`}
     return''},
   reason(s,m,card){const T=s.trump,part=(m+2)%4;
     if(s.phase==='discard'){const left=s.hands[m].filter(c=>c!==card),su=effSuit(card,T);

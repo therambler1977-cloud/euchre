@@ -99,8 +99,77 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;margin:4px 0 8px;padding:8px 12px;border-radius:12px;border:1px dashed var(--line);text-align:center}
 .tools.on{border:2px solid #4ea1ff;background:light-dark(#eef6ff,#10263a)}
 .tools label{flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}.tools select{min-height:40px}.tools p{margin:0;width:100%}
-@media(max-width:600px){.conn{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.conn button.sm{min-height:36px;padding:0 14px;font-size:14px}
+@media(max-width:600px){.conn{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.conn button.sm{min-height:36px;padding:0 14px;font-size:14px}}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#13231a;color:#fff;padding:10px 16px;border-radius:10px;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 #toast.on{opacity:1}
 @media(max-width:600px){.hero{grid-template-columns:1fr}.fan{height:170px}.fan .card{width:76px}.felt{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);padding:8px;border-radius:20px}.sc b{font-size:28px}.lseats{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"s2 s3" "s1 s0";}.mid{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.drawn{animation:none!important}}
+/* ---------- compact phone layout: keep the table, the status and your hand on one screen ---------- */
+@media(max-width:600px){
+  .wrap{padding:8px 8px 18px}
+  #game{display:flex;flex-direction:column}
+  #game>.top{order:1}#game>.fw{order:2}#game>#meld{order:3}#game>#act{order:4}#game>#hand{order:5}#game>#coach{order:6}#game>#tools{order:7}#game>#menu{order:8}
+  .conn{font-size:13px;padding:5px 8px;margin-bottom:6px}
+  .top{margin-bottom:6px;gap:4px;align-items:start}
+  .sc span{font-size:13px;line-height:1.15}.sc b{font-size:24px}.sc small{font-size:11px;line-height:1.2}
+  .trump{font-size:13px;line-height:1.25}.trump .s{font-size:18px;display:inline;margin-right:3px}.trump small{font-size:11px}
+  .felt{padding:6px;gap:3px;border-width:7px;border-radius:16px;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr)}
+  .seat{padding:3px 4px;border-radius:9px}
+  .nm{font-size:13px;line-height:1.2}.bot{display:none}
+  .tg{margin-top:2px;gap:3px}.tg span{font-size:11px;padding:0 4px;line-height:1.5}
+  .backs{margin-top:3px}.backs i{width:10px;height:14px;margin-left:-6px;border-width:1px}
+  .center{min-height:150px;gap:2px}.center .card{--w:42px}.center .msg{font-size:14px;line-height:1.35}.center .result{padding:8px}
+  #felt .seat[style*="grid-area:b"]{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;justify-content:center}
+  #felt .seat[style*="grid-area:b"] .tg{margin:0}
+  #snd{top:9px;right:9px;min-height:30px;padding:0 6px}
+  .status{margin:6px 0 4px;padding:6px 10px 8px;min-height:0;border-radius:12px}
+  .status .ev{font-size:13px;margin:0 0 3px}
+  .status .main{gap:6px}.status .main p{font-size:16px}.status .main p.wait{font-size:15px}.status .main p.muted{font-size:13px}
+  .status button{min-height:38px;padding:0 12px;font-size:15px}
+  .status button[data-a=renege]{min-height:32px;font-size:13px;padding:0 10px;border-width:1.5px}
+  .status .main{flex-wrap:nowrap}.status .main p{width:auto;flex:1 1 auto;text-align:left}.status .main:has(.bids) ,.status .main:has(> button:nth-of-type(2)){flex-wrap:wrap}.status .main:has(.bids) p,.status .main:has(> button:nth-of-type(2)) p{width:100%;text-align:center}
+  .status .main button{flex:none}
+  .hand{padding:12px 2px 6px;gap:4px;flex-wrap:nowrap}
+  .hand button.card{--w:clamp(44px,14vw,64px)}
+  .coach{font-size:14px;padding:6px 10px 8px;margin:4px 0}.coach p{margin-top:4px}
+  .lt{font-size:12px;width:100%}.chip{min-width:24px;font-size:13px;padding:1px 3px}.chip small{font-size:9px}
+  .tools{padding:6px 8px;margin:4px 0;font-size:14px}
+  .suitb{min-width:52px}
+}
+
+/* ---------- upright phones: put the scores and trump on the table itself ---------- */
+@media(max-width:600px){
+  #game{position:relative}
+  #game>.top{position:absolute;top:7px;left:7px;right:7px;z-index:4;margin:0;padding:6px 9px 0;color:#f3f6ef;pointer-events:none;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px}
+  #game>.top .muted{color:rgba(243,246,239,.78)}
+  #game>.top .sc span{font-size:11px;font-weight:700;opacity:.9}#game>.top .sc b{font-size:20px;line-height:1.05}#game>.top .sc small{font-size:10px}
+  #game>.top .trump{font-size:12px;line-height:1.2;max-width:12em}#game>.top .trump .s{font-size:15px}#game>.top .trump small{font-size:10px}
+  #game>.top .trump br+small,#game>.top .trump br:last-of-type{display:none}
+  .felt{padding-top:52px}
+  #game>.fw>.felt{padding-top:52px}
+  #snd{top:auto;bottom:9px;right:9px}
+  body{padding-bottom:calc(env(safe-area-inset-bottom) + 64px)}
+}
+/* ---------- phones turned sideways: table on the left, everything else on the right ---------- */
+@media(max-height:500px) and (orientation:landscape){
+  .wrap{max-width:none;padding:6px 10px calc(env(safe-area-inset-bottom) + 10px)}
+  #game{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:10px;align-items:start}
+  #game>*{grid-column:2;min-width:0}
+  #game>.fw{grid-column:1;grid-row:1 / span 8;position:sticky;top:6px}
+  #game>.top{margin:0 0 4px;gap:4px}
+  .sc span{font-size:12px;line-height:1.15}.sc b{font-size:22px}.sc small{font-size:11px;line-height:1.2}
+  .trump{font-size:12px;line-height:1.2}.trump .s{font-size:16px;display:inline;margin-right:3px}.trump small{font-size:10px}
+  .felt{padding:6px;gap:3px;border-width:7px;border-radius:16px;min-height:0;height:calc(100dvh - 12px);max-height:calc(100vh - 12px);grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr)}
+  .seat{padding:2px 4px}.nm{font-size:13px;line-height:1.2}.bot{display:none}.tg span{font-size:11px;padding:0 4px;line-height:1.5}
+  .backs{margin-top:2px}.backs i{width:10px;height:14px;margin-left:-6px;border-width:1px}
+  .center{min-height:0;gap:2px}.center .card{--w:40px}.center .msg{font-size:13px;line-height:1.3}
+  #felt .seat[style*="grid-area:b"]{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;justify-content:center}#felt .seat[style*="grid-area:b"] .tg{margin:0}
+  #snd{top:auto;bottom:8px;right:8px;min-height:30px;padding:0 6px}#snd span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .conn{grid-column:1 / -1;font-size:12px;padding:4px 8px;margin-bottom:6px}
+  .status{margin:0 0 4px;padding:6px 10px 8px;min-height:0}.status .ev{font-size:12px;margin:0 0 2px}.status .main{gap:6px}.status .main p{font-size:15px}.status .main p.wait{font-size:14px}
+  .status button{min-height:36px;padding:0 12px;font-size:14px}.status button[data-a=renege]{min-height:30px;font-size:12px;padding:0 8px}
+  .hand{padding:12px 2px 4px;gap:4px;flex-wrap:nowrap}.hand button.card{--w:clamp(40px,7vw,60px)}
+  .coach{font-size:13px;padding:6px 10px;margin:4px 0}.lt{font-size:12px;width:100%}.chip{min-width:24px;font-size:13px;padding:1px 3px}.chip small{font-size:9px}
+  .tools{padding:6px 8px;margin:4px 0;font-size:13px}
+  .bids{grid-template-columns:repeat(7,minmax(0,38px))!important;gap:4px!important}.bids button{min-height:34px!important}
+}
