@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<link rel="stylesheet" href="/shared/table.css?v=20261218b">
+<link rel="stylesheet" href="/shared/table.css?v=20261223a">
 <style>
 
 /* spades */
@@ -25,7 +25,7 @@
 details.hr{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px}details.hr summary{min-height:40px}details.hr>label{margin-top:6px}
 .result p{margin:0 0 8px}.result .gw{margin:10px 0 0;font-family:Alegreya,serif;font-size:22px;font-weight:800}
 .rsw{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left;margin-bottom:6px}
-.rs b{font-size:19px;margin-bottom:4px}.rs span{display:flex;justify-content:space-between;gap:8px;font-size:13px;line-height:1.35}.rs em{font-style:normal;font-weight:700;white-space:nowrap}
+.rs b{font-size:22px;margin-bottom:4px}.rs span{display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:1.35}.rs em{font-style:normal;font-weight:700;white-space:nowrap}
 .center .msg{max-width:none}
 @media(min-width:700px){.bids{grid-template-columns:repeat(13,minmax(0,42px));gap:5px;width:auto}.bids button{min-height:40px}}
 @media(max-width:600px){#felt.res .seat[style*='grid-area:l'],#felt.res .seat[style*='grid-area:r']{display:none}#felt.res .center{grid-area:2/1/3/4}.rsw{grid-template-columns:1fr}.bids{grid-template-columns:repeat(7,minmax(0,40px));gap:5px}.bids button{min-height:40px}}
@@ -33,15 +33,15 @@ details.hr{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px
 .top4{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px}
 .sc4{display:flex;flex-direction:column;align-items:center;text-align:center;padding:4px 2px;border-radius:10px}
 .sc4 span{font-weight:700;overflow-wrap:anywhere;line-height:1.2}.sc4 b{font-family:Alegreya,serif;font-size:30px;line-height:1.05}
-.sc4.lead{background:light-dark(#fff6df,#2a2410)}.sc4.lead span::after{content:" · leading";font-weight:500;color:var(--mut);font-size:13px}
-.top4 .info{grid-column:1/-1;text-align:center;font-size:15px}
+.sc4.lead{background:light-dark(#fff6df,#2a2410)}.sc4.lead span::after{content:" · leading";font-weight:500;color:var(--mut);font-size:15px}
+.top4 .info{grid-column:1/-1;text-align:center;font-size:17px}
 .tg span.pts{background:#ffd7d9;color:#6b0d12}.tg span.zero{background:rgba(255,255,255,.18);color:#f3f6ef;font-weight:500}.tg span.moon{background:var(--brass);color:#2a1d05}
 .hand button.card.sel{transform:translateY(-16px);box-shadow:0 0 0 3px #c2252d,0 10px 18px rgba(0,0,0,.3)}
 .hand button.card.got{box-shadow:0 0 0 3px var(--brass),0 8px 16px rgba(0,0,0,.3)}
 .hand button.card.out{opacity:.45;transform:translateY(-6px)}
-.rt{border-collapse:collapse;margin:4px auto 8px;font-size:15px;min-width:min(260px,100%)}.rt th,.rt td{padding:3px 10px;text-align:right}.rt th:first-child,.rt td:first-child{text-align:left}
-.rt th{font-size:12px;font-weight:500;opacity:.8}.rt tr.lo td{font-weight:800;color:var(--brass)}
-@media(max-width:600px){#game>.top4{grid-template-columns:repeat(4,minmax(0,1fr))!important}#game>.top4 .sc4{background:none}#game>.top4 .sc4 b{font-size:17px}#game>.top4 .sc4 span{font-size:11px}#game>.top4 .sc4 small{display:none}#game>.top4 .info{font-size:11px}#game>.fw>.felt{padding-top:64px}.top4{gap:2px}.sc4{padding:2px 1px}.sc4 b{font-size:21px}.sc4 span{font-size:12px}.sc4 small{font-size:10px;line-height:1.15}.sc4.lead span::after{content:""}.top4 .info{font-size:12px}.top4 .info .muted{display:none}}
+.rt{border-collapse:collapse;margin:4px auto 8px;font-size:17px;min-width:min(260px,100%)}.rt th,.rt td{padding:3px 10px;text-align:right}.rt th:first-child,.rt td:first-child{text-align:left}
+.rt th{font-size:14px;font-weight:500;opacity:.8}.rt tr.lo td{font-weight:800;color:var(--brass)}
+@media(max-width:600px){#game>.top4{grid-template-columns:repeat(4,minmax(0,1fr))!important}#game>.top4 .sc4{background:none}#game>.top4 .sc4 b{font-size:20px}#game>.top4 .sc4 span{font-size:13px}#game>.top4 .sc4 small{display:none}#game>.top4 .info{font-size:13px}#game>.fw>.felt{padding-top:64px}.top4{gap:2px}.sc4{padding:2px 1px}.sc4 b{font-size:21px}.sc4 span{font-size:14px}.sc4 small{font-size:12px;line-height:1.15}.sc4.lead span::after{content:""}.top4 .info{font-size:14px}.top4 .info .muted{display:none}}
 </style>
 </head>
 <body>
@@ -147,7 +147,7 @@ const GAME={id:'hearts',storeKey:'hearts-table',topic:'hearts-table-v1/',clientP
     render();return null},
   onClick(b,d){if(d.a==='passGo'){if(passSel.size===3){const cs=[...passSel];passSel=new Set();sendAct({t:'pass',cards:cs})}return true}return false}};
 </script>
-<script src="/shared/table.js?v=20261218b"></script>
+<script src="/shared/table.js?v=20261223a"></script>
 <script>
 /* ---------- cards & rules ---------- */
 const SUITS=['C','D','S','H'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};
@@ -335,7 +335,7 @@ function renderGame(){const m=mySeat(),v=view();const oldRects={};document.query
   if(m<0)A=S.seats.some(p=>p&&p.type==='bot')?`<p>You're watching this game.</p><button data-a="takeSeat">Take a computer's seat</button>`:`<p>You're watching. The table is full.</p>`;
   else if(myPass)A=`<p>Choose 3 cards to pass to ${esc(nm(S,passTarget(m)))} (${PASS_NAMES[S.dir]}).</p><button data-a="passGo" ${passSel.size===3&&!locked?'':'disabled'}>Pass ${passSel.size===3?'these 3 cards':passSel.size+' of 3 chosen'}</button>`;
   else if(S.phase==='pass')A=`<p class="wait">Waiting for everyone to pass…</p>`;
-  else if(myTurn&&S.phase==='play')A=S.settings.renege?`<p>Your turn. Play a card, and follow suit if you can.</p>`:`<p>Your turn. Tap a highlighted card to play it.</p>`;
+  else if(myTurn&&S.phase==='play')A=S.settings.renege?`<p>Your turn. Tap a card twice to play it, and follow suit.</p>`:`<p>Your turn. Tap a highlighted card twice to play it.</p>`;
   else if(S.phase==='gameEnd')A=isHost()?'<button data-a="again">Play again</button><button class="ghost" data-a="leave">Leave table</button>':'<p>Waiting for the host to start a new game.</p><button class="ghost" data-a="leave">Leave table</button>';
   else if(S.turn>=0)A=`<p class="wait">Waiting for ${esc(nm(S,S.turn))}…</p>`;
   else if(S.phase==='trickEnd')A=`<p class="wait">${S.winner===m?'You take':esc(nm(S,S.winner))+' takes'} the trick</p>`;

@@ -35,7 +35,8 @@ let since=0,claimed=true,claimT=null,beatT=null,hostChkT=null,lastBeat=0,backup=
 const online=()=>mode==='host'||mode==='guest';
 const isHost=()=>!!S&&mode!=='guest'&&S.hostUid===me;
 const mySeat=()=>S?S.seats.findIndex(x=>x&&x.uid===me):-1;
-const myName=()=>(($('#nameA').value||$('#nameB').value||LS.name||'').trim().slice(0,16))||'Player';
+const myName=()=>((nameTyped!=null?nameTyped:($('#nameA').value||$('#nameB').value||LS.name||'')).trim().slice(0,16))||'Player';
+let nameTyped=null;/* the name most recently typed in either name box */
 const connLine=(m,html)=>{const c=$('#conn');if(html)c.innerHTML=m;else c.textContent=m||'';c.hidden=!m};
 const anyUp=()=>clients.some(c=>c.connected);
 const cleanId=u=>String(u||'').replace(/[^A-Za-z0-9]/g,'').slice(0,40);
@@ -102,6 +103,7 @@ function stepDown(){/* another device is hosting this table now: rejoin it as a 
   toast('Another player is hosting this table now, so you rejoined as a player.');joinTable(c)}
 function hostTable(s,isNew,opts={}){if(typeof mqtt==='undefined'){toast("Couldn't load the connection library. Check your internet and reload.");return}
   closeTable();mode='host';code=s.code;S=s;known.clear();claimTries=0;
+  if(!isNew){const nm=myName(),i=S.seats.findIndex(x=>x&&x.type==='human'&&x.uid===me);if(i>=0&&nm!=='Player'&&S.seats[i].name!==nm){S=clone(S);S.seats[i].name=nm}}
   for(const u of(opts.known||(!isNew?LS.hostKnown:null)||[]))known.set(cleanId(u),0);
   claimed=!!opts.takeover;since=opts.takeover?Date.now():0;
   LS.code=code;LS.role='host';saveHostState();render();
@@ -210,6 +212,7 @@ function startDeal(m){const d=S.dealer,order=[1,2,3,0].map(i=>(d+i)%4),pk=GAME.d
     setTimeout(()=>{if(!dealing)return;dealing.got[p.s]+=p.n;applyDealMask(m)},300)},k*DEAL_STEP));
   setTimeout(()=>{if(dealing){dealing.until=0;applyDealMask(m)}},DEAL_MS+50)}
 function afterRender(m,oldRects,myTurn){
+  showArmed();
   /* new deal */
   const dk=S.code+'|'+S.hand+'|'+S.dealer;
   if(GAME.freshDeal(S)&&dk!==dealKey){dealKey=dk;if(!calm())startDeal(m)}
@@ -231,6 +234,9 @@ function setSound(on){soundOn=on;LS.sound=on;saveLS();if(on){audio();setTimeout(
 
 /* ---------- training mode and replay (game rules come from G) ---------- */
 let coachNote=null,hintKey='',lastAdvice=null,pendingRenege=null,coachHTMLCache='';
+let armed=null;/* the card you tapped once: tap it again to play it */
+function showArmed(){const k=S?turnKeyNow():'';document.querySelectorAll('#hand .armed').forEach(b=>b.classList.remove('armed'));
+  if(!armed||armed.key!==k)return;const b=document.querySelector(`#hand button[data-card="${armed.card}"]`);if(b)b.classList.add('armed')}
 let hist=null,lastHand=null,replay=null,realS=null,replayPick=0,toolsHTMLCache='';
 const turnKeyNow=()=>S.hand+'|'+S.phase+'|'+S.turn+'|'+(S.trick||[]).length+'|'+G.trickNo(S);
 const coachOn=()=>!!(S&&S.settings&&S.settings.training);
@@ -258,8 +264,8 @@ function evalMyPlay(m){/* compare the card you just played with what the coach w
   if(!lastAdvice||lastAdvice.hand!==S.hand||lastAdvice.done)return;
   const n=G.trickNo(S),pool=(S.trick||[]).map(p=>({p,n})).concat(S.lastTrick?S.lastTrick.cards.map(p=>({p,n:n-1})):[]),hit=pool.find(x=>x.p.seat===m&&x.n===lastAdvice.trickNo),mine=hit&&hit.p;
   if(!mine)return;lastAdvice.done=true;const extra=G.mistake(lastAdvice,mine.card,m);
-  if(mine.card===lastAdvice.card)coachNote={key:lastAdvice.key,html:`<b>Good play.</b> ${G.cardName(mine.card)} is what the coach would play too.${extra?' '+extra:''}`};
-  else coachNote={key:lastAdvice.key,html:`${extra?extra+' ':''}You played ${G.cardName(mine.card)}. The coach would have played <b>${G.cardName(lastAdvice.card)}</b>: ${esc(lastAdvice.reason)}`}}
+  if(mine.card===lastAdvice.card)coachNote={key:lastAdvice.key,card:mine.card,html:`<b>Good play.</b> ${G.cardName(mine.card)} is what the coach would play too.${extra?' '+extra:''}`};
+  else coachNote={key:lastAdvice.key,card:mine.card,html:`${extra?extra+' ':''}You played ${G.cardName(mine.card)}. The coach would have played <b>${G.cardName(lastAdvice.card)}</b>: ${esc(lastAdvice.reason)}`}}
 function renderCoach(m,myTurn){const C=$('#coach');if(!C)return;
   if(!coachOn()||m<0||!S||S.phase==='drawDealer'){C.hidden=true;if(coachHTMLCache){coachHTMLCache='';C.innerHTML=''}return}
   evalMyPlay(m);
@@ -269,6 +275,7 @@ function renderCoach(m,myTurn){const C=$('#coach');if(!C)return;
   else if(myTurn&&['play','discard'].includes(S.phase)){const a=coachPick(m);
     if(a&&a.card){if(!lastAdvice||lastAdvice.key!==tk)lastAdvice={key:tk,hand:S.hand,card:a.card,reason:G.reason(S,m,a.card),trick:clone(S.trick||[]),trickNo:G.trickNo(S),phase:S.phase,done:S.phase==='discard'};
       adv=hintKey===tk?`<b>Hint:</b> ${S.phase==='discard'?'discard':'play'} ${G.cardName(a.card)}. ${esc(lastAdvice.reason)}`:`<button class="ghost sm" data-a="hint">Show a hint</button><span class="muted">${coachNote&&coachNote.html?'':'Think it through, then check the coach if you want.'}</span>`}}
+  if(coachNote&&coachNote.card&&!(S.trick||[]).some(p=>p.seat===m&&p.card===coachNote.card))coachNote=null;
   const note=coachNote&&!(myTurn&&bidPh.includes(S.phase))?`<p class="note">${coachNote.html}</p>`:'';
   if(!adv&&!note)adv=`<b>Tip:</b> ${esc(G.tips[(S.hand*3+G.trickNo(S))%G.tips.length])}`;
   const html=`<div class="lad">${G.ladder(m)}</div>${note}${adv?`<p class="adv">${adv}</p>`:''}`;
@@ -283,8 +290,10 @@ function renegeCheck(card){if(!coachOn()||!S||S.phase!=='play')return true;const
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
   if(b.id==='snd')return setSound(!soundOn);if(b.id==='create')return createTable();if(b.id==='solo')return solo();if(b.id==='join')return joinFromForm();
   if(d.sit)return sendAct({t:'join',name:myName(),seat:+d.sit});
-  if(d.card&&!renegeCheck(d.card))return;
-  if(d.card){const a=GAME.cardAct?GAME.cardAct(d.card):{t:'play',card:d.card};if(a)sendAct(a);return}
+  if(d.card){const a=GAME.cardAct?GAME.cardAct(d.card):{t:'play',card:d.card};if(!a)return;
+    if((a.t==='play'||a.t==='discard')&&S&&S.turn===mySeat()){const k=turnKeyNow();
+      if(!armed||armed.key!==k||armed.card!==d.card){armed={key:k,card:d.card};showArmed();return}}
+    armed=null;if(!renegeCheck(d.card))return;sendAct(a);return}
   if(d.bot){const p=S.seats[+d.bot];if(p){const ns=handleLeave(S,p.uid);if(ns)commit(ns)}return}
   if(GAME.onClick&&GAME.onClick(b,d))return;
   switch(d.a){case'renege':return sendAct({t:'renege'});case'hint':hintKey=turnKeyNow();return render();case'replay':return startReplay(replayPick);case'replayAgain':return startReplay(replay?replay.pick:0);case'replayBack':return endReplay();
@@ -295,6 +304,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='replayFrom')r
 function startTable(){
   $('#codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinFromForm()});
   $('#nameA').value=$('#nameB').value=LS.name||'';setSound(soundOn);
+  for(const id of['#nameA','#nameB'])$(id).addEventListener('input',e=>{nameTyped=e.target.value;for(const o of['#nameA','#nameB'])if($(o)!==e.target)$(o).value=e.target.value;LS.name=nameTyped.trim().slice(0,16);saveLS()});
   $('#fan').innerHTML=GAME.fan.map((c,i)=>cardHTML(c).replace('class="card','style="transform:translateX(-50%) rotate('+(i-2)*13+'deg)" class="card')).join('');
   {const h=(location.hash||'').slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(h))$('#codeIn').value=h}
   const ready=typeof mqtt!=='undefined';$('#create').disabled=$('#join').disabled=!ready;

@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<link rel="stylesheet" href="/shared/table.css?v=20261218b">
+<link rel="stylesheet" href="/shared/table.css?v=20261223a">
 <style>
 /* Euchre uses only the shared table styles */
 </style>
@@ -33,7 +33,7 @@
       <div class="row" style="flex-direction:column;align-items:stretch">
         <label>Your name<input id="nameA" maxlength="16" autocomplete="nickname" placeholder="e.g. Dad"></label>
         <label>Play to<select id="target"><option value="10" selected>10 points</option><option value="5">5 points (quick game)</option><option value="15">15 points</option></select></label>
-        <label>Computer players<select id="level"><option value="easy">Easy: plays loosely and makes mistakes</option><option value="normal" selected>Normal: solid basic play</option><option value="hard">Hard: remembers every card played</option></select></label>
+        <label>Computer players<select id="level"><option value="easy">Easy: plays loosely and makes mistakes</option><option value="normal" selected>Normal: solid basic play</option><option value="hard">Hard: remembers every card and thinks ahead</option></select></label>
         <label class="chk"><input type="checkbox" id="stick" checked> Stick the dealer (if everyone passes twice, the dealer must call trump)</label>
         <label class="chk"><input type="checkbox" id="renege" checked> Allow reneging: no hints about which cards you can play, and a team caught reneging gives up 2 points</label>
         <label class="chk"><input type="checkbox" id="training"> Training mode: a coach panel for every player with tips, hints, the trump ladder and a warning before a renege</label>
@@ -108,7 +108,7 @@ const GAME={id:'euchre',storeKey:'euchre-table',topic:'euchre-table-v2/',clientP
     if(d.a==='order'){sendAct({t:'order',alone:false});return true}if(d.a==='alone'){sendAct({t:'order',alone:true});return true}
     if(d.a==='pass'){sendAct({t:'pass'});return true}return false}};
 </script>
-<script src="/shared/table.js?v=20261218b"></script>
+<script src="/shared/table.js?v=20261223a"></script>
 <script>
 /* ---------- cards & rules ---------- */
 const SUITS=['S','H','D','C'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};
@@ -194,7 +194,7 @@ function pickDiscard(h,T){const non=h.filter(c=>effSuit(c,T)!==T);
 const throwVal=(c,T)=>effSuit(c,T)===T?20+power(c,T):RANKS.indexOf(c[0]);
 const lowOf=(a,T)=>a.slice().sort((x,y)=>throwVal(x,T)-throwVal(y,T))[0];
 const isT=(c,T)=>effSuit(c,T)===T;
-function botAct(s,seat){const lv=BP[s.settings.level]?s.settings.level:'normal',P=BP[lv],h=s.hands[seat],T=s.trump;
+function botAct0(s,seat){const lv=BP[s.settings.level]?s.settings.level:'normal',P=BP[lv],h=s.hands[seat],T=s.trump;
   if(s.phase==='bid1'){const U=s.upcard[1];let r;
     if(seat===s.dealer){const h6=h.concat([s.upcard]);const d=pickDiscard(h6,U);r=strength(h6.filter(c=>c!==d),U)}
     else{r=strength(h,U);r.s+=((seat+2)%4===s.dealer?P.pd:-P.od)*tv(s.upcard,U)}
@@ -272,6 +272,137 @@ function hardPlay(s,seat,L){const T=s.trump,h=s.hands[seat],mine=seat%2,partner=
   const pLeft=rem.includes(partner);
   return pLeft?discard():winners[winners.length-1]}
 
+/* ---------- Hard computers, version 2: they look ahead.
+   For each choice they imagine many ways the unseen cards could be split among the other players
+   (consistent with everything seen so far: who followed suit, who called, who passed), play each
+   hand out to the end, and pick the choice that scores best on average. ---------- */
+const LOOK={play:100,bid:150,ms:900};/* imagined deals per decision, and a time limit so slow phones never stall */
+const mcNow=()=>(typeof performance!=='undefined'?performance:Date).now();
+function mcRand(n){return Math.floor(Math.random()*n)}
+function origHand(s,x,hand){/* a seat's five cards before play started (dealer's discard unknown to others) */
+  const pl=[];for(const t of (s.tricksLog||[]))for(const p of t.cards)if(p.seat===x)pl.push(p.card);
+  for(const p of s.trick)if(p.seat===x)pl.push(p.card);return hand.concat(pl)}
+function wouldBid1(s,x,h5,U){/* would the basic Hard bidder have ordered/picked up with these five cards? */
+  const P=BP.hard;let r;
+  if(x===s.dealer){const h6=h5.concat([s.up0]);const d=pickDiscard(h6,U);r=strength(h6.filter(c=>c!==d),U)}
+  else{r=strength(h5,U);r.s+=((x+2)%4===s.dealer?P.pd:-P.od)*tv(s.up0,U)}return r.s}
+function sampleDeal(s,seat,known){/* returns hands for all seats (seat keeps its own), or null */
+  const T=s.trump,V=s.voids||[[],[],[],[]],need=[0,1,2,3].map(x=>x===seat||x===s.sitOut?0:s.hands[x].length);
+  const un=unseen(s,seat);const hands=[0,1,2,3].map(x=>x===seat?s.hands[seat].slice():[]);
+  let pool=un.slice();
+  if(s.pickedUp&&seat!==s.dealer&&s.up0&&pool.includes(s.up0)&&s.dealer!==s.sitOut){hands[s.dealer].push(s.up0);need[s.dealer]--;pool.splice(pool.indexOf(s.up0),1)}
+  for(let i=pool.length-1;i>0;i--){const j=mcRand(i+1);[pool[i],pool[j]]=[pool[j],pool[i]]}
+  /* place the most constrained cards first */
+  const ok=(x,c)=>!(T?V[x].includes(effSuit(c,T)):false);
+  pool.sort((a,b)=>[0,1,2,3].filter(x=>need[x]&&ok(x,a)).length-[0,1,2,3].filter(x=>need[x]&&ok(x,b)).length);
+  let kitty=pool.length-need.reduce((a,b)=>a+b,0);
+  for(const c of pool){const opts=[0,1,2,3].filter(x=>need[x]>0&&ok(x,c));const tot=opts.reduce((a,x)=>a+need[x],0)+kitty;
+    let r=mcRand(tot||1);let put=-1;for(const x of opts){if(r<need[x]){put=x;break}r-=need[x]}
+    if(put<0){if(kitty>0){kitty--;continue}return null}hands[put].push(c);need[put]--}
+  if(need.some(n=>n>0))return null;return hands}
+function plausible(s,seat,hands){/* soft check that the imagined hands fit the bidding */
+  if(!s.trump||s.maker===seat)return true;const T=s.trump,m=s.maker;
+  if(m!==s.sitOut&&m%2!==seat%2||m===(seat+2)%4){
+    const h=origHand(s,m,hands[m]);let sc;
+    if(s.turnedDown){sc=strength(h,T).s}else if(m===s.dealer){sc=strength(h.length>5?h:h,T).s}else{sc=strength(h,T).s+((m+2)%4===s.dealer?.8:-.8)*tv(s.up0,T)}
+    if(sc<BP.hard.call-1.6&&Math.random()<.85)return false}
+  /* players who passed the upcard should not have had a clear order-up */
+  if(!s.turnedDown&&s.up0){const U=s.up0[1];
+    for(let x=(s.dealer+1)%4,k=0;k<4;k++,x=(x+1)%4){if(x===s.maker)break;if(x===seat)continue;
+      const h=origHand(s,x,hands[x]);if(h.length===5&&wouldBid1(s,x,h,U)>=BP.hard.call+1.2&&Math.random()<.8)return false}}
+  return true}
+function rollout(base,hands,first){/* play the rest of the hand; first = card for the deciding seat */
+  const r={trump:base.trump,maker:base.maker,alone:base.alone,sitOut:base.sitOut,dealer:base.dealer,pickedUp:base.pickedUp,up0:base.up0,dDisc:null,
+    settings:base.settings,hands:hands.map(h=>h.slice()),trick:base.trick.slice(),played:(base.played||[]).slice(),voids:(base.voids||[[],[],[],[]]).map(v=>v.slice()),
+    tricks:base.tricks.slice(),turn:base.turn,tricksLog:[]};
+  const T=r.trump,active=r.sitOut>=0?3:4;let card=first;
+  while(r.tricks[0]+r.tricks[1]<5){const x=r.turn,h=r.hands[x];
+    if(card==null){const L=legal(h,r.trick,T);card=L.length===1?L[0]:hardPlay(r,x,L)}
+    h.splice(h.indexOf(card),1);
+    if(r.trick.length){const ld=effSuit(r.trick[0].card,T);if(effSuit(card,T)!==ld&&!r.voids[x].includes(ld))r.voids[x].push(ld)}
+    r.played.push(card);r.trick.push({seat:x,card});card=null;
+    if(r.trick.length>=active){const w=trickWinner(r.trick,T);r.tricks[w%2]++;r.trick=[];r.turn=w}else r.turn=nextActive(r,x)}
+  return r.tricks}
+var USE_SCORE=true;
+function valOf(s,team,pts){return USE_SCORE&&s.score?scoreVal(s,team,pts)*6:pts}
+function handPts(tr,maker,alone,team,s){const mt=maker%2,got=tr[mt];let w,p;if(got>=3){w=mt;p=got===5?(alone?4:2):1}else{w=1-mt;p=2}return valOf(s,team,w===team?p:-p)+(tr[team]-tr[1-team])*.02}
+function mcPlay(s,seat,L){
+  const cand=[...new Set(L)];if(cand.length===1)return cand[0];
+  const tot=cand.map(()=>0);let n=0,tries=0;const t0=mcNow();
+  while(n<LOOK.play&&tries<LOOK.play*12&&!(n>=20&&mcNow()-t0>LOOK.ms)){tries++;const hands=sampleDeal(s,seat);if(!hands||!plausible(s,seat,hands))continue;n++;
+    cand.forEach((c,i)=>{tot[i]+=handPts(rollout(s,hands,c),s.maker,s.alone,seat%2,s)})}
+  if(!n)return hardPlay(s,seat,L);
+  let bi=0;cand.forEach((c,i)=>{if(tot[i]>tot[bi]+1e-9)bi=i});return cand[bi]}
+/* bidding: try each choice on many imagined deals that fit the passes so far, play them out, keep the best */
+function bidSim(s,seat,hands,kitty){const r=clone(s);r.hands=hands.map(h=>h.slice());r.kitty=kitty.slice();
+  r.seats=[0,1,2,3].map(i=>({type:'bot',name:'b'+i}));r.settings=Object.assign({},s.settings,{level:'hard',renege:false});r.log=[];return r}
+function bidConsistent(r,seat){/* earlier passers in this deal would really have passed */
+  const passers=[];
+  if(r.phase==='bid1'){for(let x=(r.dealer+1)%4;x!==seat;x=(x+1)%4)passers.push(['bid1',x])}
+  else{for(let k=0,x=(r.dealer+1)%4;k<4;k++,x=(x+1)%4)if(x!==seat)passers.push(['bid1',x]);for(let x=(r.dealer+1)%4;x!==seat;x=(x+1)%4)passers.push(['bid2',x])}
+  for(const [ph,x] of passers){let t=r;
+    if(ph==='bid1'&&r.phase==='bid2'){t=Object.assign({},r,{phase:'bid1',upcard:r.up0,turnedDown:null})}
+    const a=botAct0(Object.assign({},t,{turn:x}),x);if(a.t!=='pass'&&Math.random()<.9)return false}
+  return true}
+function finishOut(r,seat,first,base0){let n=0;let a=first;
+  while(n++<200){if(r.phase==='trickEnd'){r=advanceTrick(r);continue}
+    if(r.phase==='handEnd'||r.phase==='gameEnd')return valOf(base0,seat%2,r.result?(r.result.team===seat%2?r.result.pts:-r.result.pts):0);
+    if(r.hand!==undefined&&r.phase==='bid1'&&r._dealt)return 0;
+    const x=r.turn;const act=a||botAct0(r,x);a=null;const nx=apply(r,x,act);if(!nx)return valOf(base0,seat%2,0);
+    if(nx.dealer!==r.dealer)return valOf(base0,seat%2,0);/* everyone passed: new deal */
+    r=nx}return valOf(base0,seat%2,0)}
+function newBid(s,seat){
+  const opts=s.phase==='bid1'?[{t:'pass'},{t:'order',alone:false},{t:'order',alone:true}]
+    :[{t:'pass'}].concat(SUITS.filter(su=>su!==s.turnedDown).flatMap(su=>[{t:'call',suit:su,alone:false},{t:'call',suit:su,alone:true}]));
+  let cand=opts.filter(o=>!(o.t==='pass'&&s.phase==='bid2'&&seat===s.dealer&&s.settings.stick));
+  /* prune: only consider going alone with a strong hand, and only plausible suits */
+  const base=botAct0(s,seat);
+  cand=cand.filter(o=>{if(o.alone){const su=o.suit||s.upcard[1];const h=seat===s.dealer&&o.t==='order'?s.hands[seat].concat([s.upcard]):s.hands[seat];return strength(h,su).tc>=3&&strength(h,su).s>=8.5}
+    if(o.t==='call'){return strength(s.hands[seat],o.suit).s>=3.5||(base.t==='call'&&base.suit===o.suit)}return true});
+  if(cand.length===1)return cand[0];
+  const known=new Set(s.hands[seat].concat([s.up0]));const unk=[];for(const su of SUITS)for(const r of RANKS){const c=r+su;if(!known.has(c))unk.push(c)}
+  const tot=cand.map(()=>0);let n=0,tries=0;const t0=mcNow();
+  while(n<LOOK.bid&&tries<LOOK.bid*15&&!(n>=30&&mcNow()-t0>LOOK.ms)){tries++;
+    for(let i=unk.length-1;i>0;i--){const j=mcRand(i+1);[unk[i],unk[j]]=[unk[j],unk[i]]}
+    const hands=[0,1,2,3].map(x=>x===seat?s.hands[seat].slice():null);let k=0;for(let x=0;x<4;x++)if(x!==seat){hands[x]=unk.slice(k,k+5);k+=5}
+    let kitty=unk.slice(k);if(s.phase==='bid2')kitty=kitty.concat([s.up0]);
+    const r=bidSim(s,seat,hands,kitty);if(s.phase==='bid1')r.upcard=s.up0;
+    if(!bidConsistent(r,seat))continue;n++;
+    cand.forEach((o,i)=>{tot[i]+=finishOut(clone(r),seat,o,s)})}
+  if(!n)return base;let bi=0;cand.forEach((o,i)=>{if(tot[i]>tot[bi]+1e-9)bi=i});return cand[bi]}
+/* how likely is a team at score a to beat a team at score b? (each hand: a team scores 1, 2 or 4 points) */
+const WINP={};function winTab(t){if(WINP[t])return WINP[t];const p=[[1,.31],[2,.175],[4,.015]],W=[];
+  const g=(a,b)=>a>=t?1:b>=t?0:W[a][b];
+  for(let a=t+4;a>=0;a--){W[a]=W[a]||[]}
+  for(let sum=2*t-2;sum>=0;sum--)for(let a=Math.min(t-1,sum);a>=0;a--){const b=sum-a;if(b>t-1)continue;let v=0;for(const[k,q]of p){v+=q*g(a+k,b)+q*(1-g(b+k,a)>=0?(1-gOpp(b+k,a)):0)}W[a][b]=v}
+  function gOpp(a,b){return a>=t?1:b>=t?0:W[a][b]}
+  return WINP[t]=W}
+function scoreVal(s,team,gain){/* gain: points to my team (+) or to them (-) */
+  const t=s.settings.target||10,W=winTab(t),a=s.score[team]+(gain>0?gain:0),b=s.score[1-team]+(gain<0?-gain:0);
+  return a>=t?1:b>=t?0:W[a][b]}
+
+/* the dealer's discard: try each card, play the hand out on many imagined deals, keep the best */
+function mcDiscard(s,seat){const h=s.hands[seat],T=s.trump;const cand=h.filter(c=>effSuit(c,T)!==T);const opts=cand.length?cand:h.slice();
+  if(opts.length===1)return opts[0];
+  const known=new Set(h);const unk=[];for(const su of SUITS)for(const r of RANKS){const c=r+su;if(!known.has(c))unk.push(c)}
+  const tot=opts.map(()=>0);const t0=mcNow();
+  for(let n=0;n<LOOK.bid&&!(n>=30&&mcNow()-t0>LOOK.ms);n++){for(let i=unk.length-1;i>0;i--){const j=mcRand(i+1);[unk[i],unk[j]]=[unk[j],unk[i]]}
+    const hands=[0,1,2,3].map(()=>null);let k=0;for(let x=0;x<4;x++){if(x===seat)continue;if(x===s.sitOut){hands[x]=[];continue}hands[x]=unk.slice(k,k+5);k+=5}
+    opts.forEach((d,i)=>{const hs=hands.slice();hs[seat]=h.filter(c=>c!==d);
+      const base={trump:T,maker:s.maker,alone:s.alone,sitOut:s.sitOut,dealer:s.dealer,pickedUp:s.pickedUp,up0:s.up0,settings:s.settings,score:s.score,trick:[],played:[],voids:[[],[],[],[]],tricks:[0,0],turn:nextActive(s,s.dealer)};
+      tot[i]+=handPts(rollout(base,hs,null),s.maker,s.alone,seat%2,s)})}
+  let bi=0;opts.forEach((c,i)=>{if(tot[i]>tot[bi]+1e-9)bi=i});return opts[bi]}
+
+/* Hard computers think ahead; Easy and Normal (and the imagined players inside the look-ahead) use the simple rules above */
+function botAct(s,seat){
+  if(s.settings.level!=='hard')return botAct0(s,seat);
+  try{
+    if(s.phase==='bid1'||s.phase==='bid2')return newBid(s,seat);
+    if(s.phase==='discard')return{t:'discard',card:mcDiscard(s,seat)};
+    if(s.phase==='play'){const L=legal(s.hands[seat],s.trick,s.trump);if(L.length===1)return{t:'play',card:L[0]};return{t:'play',card:mcPlay(s,seat,L)}}
+  }catch(e){console.warn(e)}
+  return botAct0(s,seat)}
+
 
 /* ---------- drawing the table ---------- */
 const cardHTML=(c,extra='')=>`<span class="card ${isRed(c)?'red':''} ${extra}"><b>${rk(c)}</b><i>${SYM[c[1]]}</i><span class="c2">${rk(c)}</span></span>`;
@@ -302,8 +433,8 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;const oldRects={};docume
     A=`<p>${dl?'Pick up':'Order up'} the ${rk(S.upcard)}${SYM[U]} to make ${NAME[U]} trump?</p><button data-a="order" ${dis}>${dl?'Pick it up':'Order it up'}</button><button data-a="alone" ${dis}>Go alone</button><button data-a="pass" class="ghost" ${dis}>Pass</button>`}
   else if(myTurn&&S.phase==='bid2'){const stuck=m===S.dealer&&S.settings.stick;
     A=`<p>${stuck?'Stick the dealer: you have to name trump.':'Name a trump suit or pass.'}</p>${SUITS.filter(x=>x!==S.turnedDown).map(x=>`<button class="ghost suitb ${x==='H'||x==='D'?'red':''}" data-call="${x}" aria-label="${NAME[x]}" ${dis}>${SYM[x]}</button>`).join('')}<label class="chk"><input type="checkbox" id="aloneChk"> Go alone</label>${stuck?'':`<button data-a="pass" class="ghost" ${dis}>Pass</button>`}`}
-  else if(myTurn&&S.phase==='discard')A='<p>Tap a card in your hand to discard it.</p>';
-  else if(myTurn&&S.phase==='play')A=S.settings.renege?`<p>Your turn. Play a card, and follow suit if you can.</p>`:`<p>Your turn. Tap a highlighted card to play it.</p>`;
+  else if(myTurn&&S.phase==='discard')A='<p>Tap a card in your hand twice to discard it.</p>';
+  else if(myTurn&&S.phase==='play')A=S.settings.renege?`<p>Your turn. Tap a card twice to play it, and follow suit.</p>`:`<p>Your turn. Tap a highlighted card twice to play it.</p>`;
   else if(S.phase==='gameEnd')A=isHost()?'<button data-a="again">Play again</button><button class="ghost" data-a="leave">Leave table</button>':'<p>Waiting for the host to start a new game.</p><button class="ghost" data-a="leave">Leave table</button>';
   else if(m===S.sitOut&&['play','trickEnd'].includes(S.phase))A='<p>Your partner is going alone, so you sit this hand out.</p>';
   else if(S.turn>=0)A=`<p class="wait">Waiting for ${esc(nm(S,S.turn))}…</p>`;
@@ -384,7 +515,13 @@ const G={
     'Don\'t trump a trick your partner is already winning. Throw your weakest card instead.',
     'As dealer, discard to leave yourself out of a suit, so you can trump that suit later.',
     'Going alone scores 4 points if you take all 5 tricks. Try it with both bowers and another high trump.',
-    'In the second round, calling "next" (the suit the same color as the turned-down card) often works, because that card can\'t be in anyone\'s hand.',
+    'In the second round, calling "next" (the suit the same color as the turned-down card) often works from the seat left of the dealer: the dealer passed on that color, so their team is likely weak in it.',
+    'If you are the dealer and the upcard would give you three trump, picking it up usually pays off.',
+    'There are only 7 trump in each hand. Count them as they fall, so you know when your off-suit Aces are safe.',
+    'You called with only two small trump? Don\'t lead trump. Lead an off-suit Ace and let your partner help.',
+    'On defense, save your trump to cut the makers\' Aces, and don\'t lead trump unless you hold a bower.',
+    'Against someone going alone, lead an Ace or your longest suit. One trick stops their 4 points, and three tricks euchres them.',
+    'When the other team is close to winning, a euchre (2 points for you) matters more than a risky call of your own.',
     'Ordering up a Jack to an opponent dealer hands them a bower. Be extra sure before you do it.',
     'Two sure tricks from your partner\'s hand plus one from yours is a typical winning call.']};
 

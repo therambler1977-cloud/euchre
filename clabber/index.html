@@ -7,21 +7,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<link rel="stylesheet" href="/shared/table.css?v=20261218b">
+<link rel="stylesheet" href="/shared/table.css?v=20261223a">
 <style>
 /* Clabber keeps its own teal table; everything else comes from the shared table styles */
 :root{--bg:light-dark(#e8eeee,#0a1719);--ink:light-dark(#122326,#e6eff0);--felt:#1b6070;--felt2:#11434f;--mut:light-dark(#4d6266,#9fb3b6);--pan:light-dark(#ffffff,#12262a);--line:light-dark(#cdd9da,#23403f)}
 label>input:not([type=checkbox]),label>select{width:100%;max-width:100%}
 .center .msg{max-width:38ch;width:100%}
 .result{padding:12px}.result b.big{font-family:Alegreya,serif;font-size:24px;display:block}
-.result table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.result table{width:100%;border-collapse:collapse;margin-top:8px;font-size:16px;font-variant-numeric:tabular-nums}
 .result td,.result th{padding:2px 6px;text-align:right}.result td:first-child,.result th:first-child{text-align:left}
 .result tr.tot td{border-top:1px solid rgba(255,255,255,.4);font-weight:700}
-.meld{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:var(--pan);border:1px solid var(--line);font-size:15px;display:grid;gap:4px}
+.meld{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:var(--pan);border:1px solid var(--line);font-size:17px;display:grid;gap:4px}
 .meld:empty{display:none}
 .cchip{font-family:Alegreya,serif;font-weight:800;background:var(--card);color:var(--blk);border:1px solid #d8d3c4;border-radius:5px;padding:0 4px;margin-right:2px;white-space:nowrap}.cchip.red{color:var(--red)}
-.rules p,.rules li{max-width:70ch}.rules table{border-collapse:collapse;font-size:15px}.rules td,.rules th{padding:2px 12px 2px 0;text-align:left}
-@media(max-width:600px){.meld{margin:6px 0 0;padding:6px 10px;font-size:13px;gap:2px}.felt.res{grid-template-areas:". t ." "c c c" ". b ."}.felt.res .seat-l,.felt.res .seat-r{display:none}}
+.rules p,.rules li{max-width:70ch}.rules table{border-collapse:collapse;font-size:17px}.rules td,.rules th{padding:2px 12px 2px 0;text-align:left}
+@media(max-width:600px){.meld{margin:6px 0 0;padding:6px 10px;font-size:15px;gap:2px}.felt.res{grid-template-areas:". t ." "c c c" ". b ."}.felt.res .seat-l,.felt.res .seat-r{display:none}}
 </style>
 </head>
 <body>
@@ -125,7 +125,7 @@ const GAME={id:'clabber',storeKey:'clabber-table',topic:'clabber-table-v1/',clie
     if(d.a==='play'){sendAct({t:'play'});return true}if(d.a==='pass'){sendAct({t:'pass'});return true}
     if(d.a==='next'){if(isHost()&&S.phase==='handEnd')commit(finishHand(clone(S)));return true}return false}};
 </script>
-<script src="/shared/table.js?v=20261218b"></script>
+<script src="/shared/table.js?v=20261223a"></script>
 <script>
 /* ---------- cards & rules ---------- */
 const SUITS=['S','H','D','C'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};
@@ -349,7 +349,7 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;const oldRects={};docume
     A=`<p>Play ${NAME[U]} as trump?${dl?' The turned card is yours.':pd?' Your partner, the dealer, has the turned card.':' The dealer has the turned card.'}${has?'':` You don't hold any ${NAME[U]}, so you have to pass.`}</p><button data-a="play" ${has?dis:'disabled'}>Play it</button><button data-a="pass" class="ghost" ${dis}>Pass</button>`}
   else if(myTurn&&S.phase==='bid2'){const ok=SUITS.filter(x=>x!==S.turnedDown);
     A=`<p>Name a trump suit or pass. You need at least one card of the suit you name.${m===S.dealer?' If you pass, the cards are thrown in.':''}</p>${ok.map(x=>{const has=h.some(c=>c[1]===x);return `<button class="ghost suitb ${isRed('x'+x)?'red':''}" data-call="${x}" aria-label="${NAME[x]}" ${has?dis:'disabled'}>${SYM[x]}</button>`}).join('')}<button data-a="pass" class="ghost" ${dis}>Pass</button>`}
-  else if(myTurn&&S.phase==='play')A=S.settings.renege?`<p>Your turn. Follow suit, trump and overtrump when the rules say you must.</p>`:`<p>Your turn. Tap a highlighted card to play it.</p>`;
+  else if(myTurn&&S.phase==='play')A=S.settings.renege?`<p>Your turn. Follow suit, trump and overtrump when the rules say you must.</p>`:`<p>Your turn. Tap a highlighted card twice to play it.</p>`;
   else if(S.phase==='gameEnd')A=isHost()?'<button data-a="again">Play again</button><button class="ghost" data-a="leave">Leave table</button>':'<p>Waiting for the host to start a new game.</p><button class="ghost" data-a="leave">Leave table</button>';
   else if(S.phase==='handEnd'&&isHost())A='<button data-a="next">Next hand</button>';
   else if(S.phase==='handEnd')A='<p class="wait">Next hand coming up…</p>';

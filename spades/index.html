@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<link rel="stylesheet" href="/shared/table.css?v=20261218b">
+<link rel="stylesheet" href="/shared/table.css?v=20261223a">
 <style>
 /* spades */
 .card b{display:flex;flex-direction:column;align-items:center;width:max-content}
@@ -24,7 +24,7 @@
 details.hr{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px}details.hr summary{min-height:40px}details.hr>label{margin-top:6px}
 .result p{margin:0 0 8px}.result .gw{margin:10px 0 0;font-family:Alegreya,serif;font-size:22px;font-weight:800}
 .rsw{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left;margin-bottom:6px}
-.rs b{font-size:19px;margin-bottom:4px}.rs span{display:flex;justify-content:space-between;gap:8px;font-size:13px;line-height:1.35}.rs em{font-style:normal;font-weight:700;white-space:nowrap}
+.rs b{font-size:22px;margin-bottom:4px}.rs span{display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:1.35}.rs em{font-style:normal;font-weight:700;white-space:nowrap}
 .center .msg{max-width:none}
 @media(min-width:700px){.bids{grid-template-columns:repeat(13,minmax(0,42px));gap:5px;width:auto}.bids button{min-height:40px}}
 @media(max-width:600px){#felt.res .seat[style*='grid-area:l'],#felt.res .seat[style*='grid-area:r']{display:none}#felt.res .center{grid-area:2/1/3/4}.rsw{grid-template-columns:1fr}.bids{grid-template-columns:repeat(7,minmax(0,40px));gap:5px}.bids button{min-height:40px}}
@@ -134,7 +134,7 @@ const GAME={id:'spades',storeKey:'spades-table',topic:'spades-table-v1/',clientP
   onClick(b,d){if(d.bid){sendAct(d.bid==='nil'?{t:'bid',n:0,nil:1}:d.bid==='bnil'?{t:'bid',n:0,nil:2}:{t:'bid',n:+d.bid,nil:0});return true}
     if(d.a==='look'){sendAct({t:'look'});return true}return false}};
 </script>
-<script src="/shared/table.js?v=20261218b"></script>
+<script src="/shared/table.js?v=20261223a"></script>
 <script>
 /* ---------- cards & rules ---------- */
 const SUITS=['S','H','C','D'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};
@@ -353,7 +353,7 @@ function renderGame(){const m=mySeat(),v=view(),me2=v%2;const oldRects={};docume
   else if(blind)A=`<p>${myTurn?'Your bid. ':''}Your cards are face down. Bid Blind Nil now, or look at your cards first.</p>${myTurn?`<button data-bid="bnil" ${dis}>Blind Nil (±200)</button>`:''}<button class="ghost" data-a="look" ${dis}>Look at my cards</button>`;
   else if(myTurn&&S.phase==='bid'){const part=(m+2)%4;
     A=`<p>Your bid. How many tricks will you take?${S.bids[part]!==null?` Your partner bid ${bidText(S,part).replace('Bid ','')}.`:''}</p><div class="bids">${Array.from({length:13},(_,i)=>`<button class="ghost" data-bid="${i+1}" ${dis}>${i+1}</button>`).join('')}</div>${S.settings.nil?`<button data-bid="nil" ${dis}>Nil (±100)</button>`:''}`}
-  else if(myTurn&&S.phase==='play')A=S.settings.renege?`<p>Your turn. Play a card, and follow suit if you can.</p>`:`<p>Your turn. Tap a highlighted card to play it.</p>`;
+  else if(myTurn&&S.phase==='play')A=S.settings.renege?`<p>Your turn. Tap a card twice to play it, and follow suit.</p>`:`<p>Your turn. Tap a highlighted card twice to play it.</p>`;
   else if(S.phase==='gameEnd')A=isHost()?'<button data-a="again">Play again</button><button class="ghost" data-a="leave">Leave table</button>':'<p>Waiting for the host to start a new game.</p><button class="ghost" data-a="leave">Leave table</button>';
   else if(S.turn>=0)A=`<p class="wait">Waiting for ${esc(nm(S,S.turn))}${S.phase==='bid'?' to bid':''}…</p>`;
   else if(S.phase==='trickEnd')A=`<p class="wait">${S.winner===m?'You take':esc(nm(S,S.winner))+' takes'} the trick</p>`;
