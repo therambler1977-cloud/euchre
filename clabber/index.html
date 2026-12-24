@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<link rel="stylesheet" href="/shared/table.css?v=20261223a">
+<link rel="stylesheet" href="/shared/table.css?v=20261223b">
 <style>
 /* Clabber keeps its own teal table; everything else comes from the shared table styles */
 :root{--bg:light-dark(#e8eeee,#0a1719);--ink:light-dark(#122326,#e6eff0);--felt:#1b6070;--felt2:#11434f;--mut:light-dark(#4d6266,#9fb3b6);--pan:light-dark(#ffffff,#12262a);--line:light-dark(#cdd9da,#23403f)}
@@ -125,7 +125,7 @@ const GAME={id:'clabber',storeKey:'clabber-table',topic:'clabber-table-v1/',clie
     if(d.a==='play'){sendAct({t:'play'});return true}if(d.a==='pass'){sendAct({t:'pass'});return true}
     if(d.a==='next'){if(isHost()&&S.phase==='handEnd')commit(finishHand(clone(S)));return true}return false}};
 </script>
-<script src="/shared/table.js?v=20261223a"></script>
+<script src="/shared/table.js?v=20261223b"></script>
 <script>
 /* ---------- cards & rules ---------- */
 const SUITS=['S','H','D','C'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};

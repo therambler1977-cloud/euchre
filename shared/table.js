@@ -272,9 +272,10 @@ function renderCoach(m,myTurn){const C=$('#coach');if(!C)return;
   const tk=turnKeyNow(),bidPh=GAME.bidPhases;let adv='';
   if(pendingRenege&&pendingRenege.key===tk)adv=`<b>Careful:</b> ${pendingRenege.text} Tap the card again if you want to play it anyway.`;
   else if(myTurn&&bidPh.includes(S.phase))adv=G.bidAdvice(m);
-  else if(myTurn&&['play','discard'].includes(S.phase)){const a=coachPick(m);
+  else if(myTurn&&['play','discard'].includes(S.phase)){/* think once per turn, so the highlighted card and the hint text always agree */
+    const a=lastAdvice&&lastAdvice.key===tk?{card:lastAdvice.card}:coachPick(m);
     if(a&&a.card){if(!lastAdvice||lastAdvice.key!==tk)lastAdvice={key:tk,hand:S.hand,card:a.card,reason:G.reason(S,m,a.card),trick:clone(S.trick||[]),trickNo:G.trickNo(S),phase:S.phase,done:S.phase==='discard'};
-      adv=hintKey===tk?`<b>Hint:</b> ${S.phase==='discard'?'discard':'play'} ${G.cardName(a.card)}. ${esc(lastAdvice.reason)}`:`<button class="ghost sm" data-a="hint">Show a hint</button><span class="muted">${coachNote&&coachNote.html?'':'Think it through, then check the coach if you want.'}</span>`}}
+      adv=hintKey===tk?`<b>Hint:</b> ${S.phase==='discard'?'discard':'play'} ${G.cardName(lastAdvice.card)}. ${esc(lastAdvice.reason)}`:`<button class="ghost sm" data-a="hint">Show a hint</button><span class="muted">${coachNote&&coachNote.html?'':'Think it through, then check the coach if you want.'}</span>`}}
   if(coachNote&&coachNote.card&&!(S.trick||[]).some(p=>p.seat===m&&p.card===coachNote.card))coachNote=null;
   const note=coachNote&&!(myTurn&&bidPh.includes(S.phase))?`<p class="note">${coachNote.html}</p>`:'';
   if(!adv&&!note)adv=`<b>Tip:</b> ${esc(G.tips[(S.hand*3+G.trickNo(S))%G.tips.length])}`;
