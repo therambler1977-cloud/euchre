@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<link rel="stylesheet" href="/shared/table.css?v=20261223b">
+<link rel="stylesheet" href="/shared/table.css?v=20261224a">
 <style>
 /* Euchre uses only the shared table styles */
 </style>
@@ -108,7 +108,7 @@ const GAME={id:'euchre',storeKey:'euchre-table',topic:'euchre-table-v2/',clientP
     if(d.a==='order'){sendAct({t:'order',alone:false});return true}if(d.a==='alone'){sendAct({t:'order',alone:true});return true}
     if(d.a==='pass'){sendAct({t:'pass'});return true}return false}};
 </script>
-<script src="/shared/table.js?v=20261223b"></script>
+<script src="/shared/table.js?v=20261224a"></script>
 <script>
 /* ---------- cards & rules ---------- */
 const SUITS=['S','H','D','C'],SYM={S:'♠',H:'♥',D:'♦',C:'♣'},NAME={S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'};
